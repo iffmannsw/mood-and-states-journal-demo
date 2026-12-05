@@ -1,0 +1,1982 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Дневник состояний — прототип</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BF%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   ДНЕВНИК СОСТОЯНИЙ — прототип
+   Дизайн: «Орбита» — прибор наблюдения за состояниями.
+   Перенос дизайн-системы Orbita-network (концепт №3):
+   шалфейный фон, белые панели, hairline-линии, моно-метаданные.
+   Палитра серий: ослабляющие #b5502f / усиливающие #0d6d9e (light),
+   #d4714a / #2f92c2 (dark) — провалидирована (CVD ΔE ≥ 16).
+   Акцент интерфейса: сосна #2E6B4F (light) / фосфор #6FD39C (dark).
+   ============================================================ */
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  color-scheme: light;
+  --bg: #ECEEE8;
+  --surface: #FFFFFF;
+  --surface-2: #F3F5EF;
+  --ink: #17201B;
+  --ink-2: #5B6A61;
+  --ink-3: #8FA093;
+  --line: #D5DAD2;
+  --line-2: #C2CBBF;
+  --down: #b5502f;
+  --down-wash: rgba(181, 80, 47, .10);
+  --up: #0d6d9e;
+  --up-wash: rgba(13, 109, 158, .10);
+  --accent: #2E6B4F;
+  --on-accent: #F4F8F2;
+  --tint: rgba(46, 107, 79, .09);
+  --glow: rgba(46, 107, 79, .42);
+  --good: #2E6B4F;
+  --good-bg: rgba(46, 107, 79, .10);
+  --warn: #8a6200;
+  --warn-bg: rgba(138, 98, 0, .12);
+  --muted-bg: rgba(91, 106, 97, .10);
+  --shadow: 0 1px 2px rgba(23, 32, 27, .05);
+  --shadow-lg: 0 18px 44px rgba(23, 32, 27, .14);
+  --radius: 16px;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0B100C;
+  --surface: #131A14;
+  --surface-2: #1A231C;
+  --ink: #E3EBE3;
+  --ink-2: #8FA093;
+  --ink-3: #5F6E63;
+  --line: #263028;
+  --line-2: #35443A;
+  --down: #d4714a;
+  --down-wash: rgba(212, 113, 74, .12);
+  --up: #2f92c2;
+  --up-wash: rgba(47, 146, 194, .12);
+  --accent: #6FD39C;
+  --on-accent: #07130C;
+  --tint: rgba(111, 211, 156, .12);
+  --glow: rgba(111, 211, 156, .45);
+  --good: #6FD39C;
+  --good-bg: rgba(111, 211, 156, .12);
+  --warn: #d9a13f;
+  --warn-bg: rgba(217, 161, 63, .14);
+  --muted-bg: rgba(143, 160, 147, .12);
+  --shadow: none;
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, .55);
+}
+
+html, body { height: 100%; }
+body {
+  font-family: 'Golos Text', -apple-system, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh;
+  transition: background .35s ease;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(600px 420px at 12% 8%, var(--tint), transparent 65%),
+    radial-gradient(560px 420px at 92% 92%, var(--tint), transparent 65%);
+}
+.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+/* ---------- phone frame (desktop) ---------- */
+.stage { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px; width: 100%; max-width: 100%; min-width: 0; }
+.stage-caption { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: var(--ink-3); letter-spacing: .05em; }
+.phone {
+  width: 402px; height: min(874px, calc(100vh - 72px)); min-height: 640px;
+  background: var(--bg); border-radius: 44px; overflow: hidden;
+  border: 1px solid var(--line-2); box-shadow: var(--shadow-lg);
+  position: relative; display: flex; flex-direction: column;
+  transition: background .35s ease;
+}
+@media (max-width: 519px) {
+  body { align-items: stretch; }
+  .stage { padding: 0; }
+  .stage-caption { display: none; }
+  .phone { width: 100%; height: 100dvh; min-height: 0; border: none; border-radius: 0; box-shadow: none; }
+}
+
+/* ---------- app shell ---------- */
+#app { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; position: relative; }
+#app::-webkit-scrollbar { display: none; }
+.screen { display: none; min-height: 100%; padding: 22px 18px 116px; flex-direction: column; }
+.screen.active { display: flex; animation: screenIn .38s cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes screenIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.stagger > * { animation: screenIn .45s cubic-bezier(.2, .8, .25, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: .05s; }
+.stagger > *:nth-child(3) { animation-delay: .1s; }
+.stagger > *:nth-child(4) { animation-delay: .15s; }
+.stagger > *:nth-child(5) { animation-delay: .2s; }
+.stagger > *:nth-child(6) { animation-delay: .25s; }
+.stagger > *:nth-child(7) { animation-delay: .3s; }
+
+/* ---------- typography ---------- */
+.h-serif { font-family: 'Golos Text', sans-serif; }
+.mono, .gauge-center .gv { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.greet { font-size: 25px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+.sub { color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+.card-title {
+  font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3);
+}
+
+/* ---------- header ---------- */
+.top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; gap: 10px; }
+.top .badge {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--ink-3); border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px;
+}
+.backbtn {
+  width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink); font-size: 17px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.screen-h {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 16px;
+  font-size: 19px; font-weight: 600; letter-spacing: -.02em;
+}
+
+/* ---------- cards ---------- */
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px;
+  transition: background .35s ease, border-color .35s ease;
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  width: 100%; min-height: 52px; border-radius: 12px; border: none; cursor: pointer;
+  font-family: inherit; font-size: 15.5px; font-weight: 600; color: var(--on-accent);
+  background: var(--accent); box-shadow: 0 8px 18px -10px var(--glow);
+  transition: transform .15s ease, filter .2s ease;
+}
+.btn:active { transform: scale(.975); }
+.btn.ghost {
+  background: transparent; color: var(--ink); border: 1.5px solid var(--line-2); min-height: 48px; box-shadow: none;
+}
+.btn.soft { background: var(--tint); color: var(--accent); box-shadow: none; }
+.btn.danger { background: transparent; color: var(--down); border: 1.5px solid var(--down-wash); box-shadow: none; }
+.btn.sm { min-height: 42px; font-size: 14px; border-radius: 10px; }
+.btn + .btn { margin-top: 9px; }
+
+/* ---------- bottom nav ---------- */
+.nav {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+  padding: 7px 10px 12px;
+}
+.nav.hidden { display: none; }
+.nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: none; border: none; cursor: pointer; padding: 5px 2px;
+  font-family: inherit; font-size: 10px; font-weight: 500; color: var(--ink-3);
+  transition: color .2s ease;
+}
+.nav-item .ico { font-size: 20px; line-height: 1; filter: grayscale(1) opacity(.6); transition: filter .2s ease; }
+.nav-item.on { color: var(--accent); font-weight: 600; }
+.nav-item.on .ico { filter: none; }
+.nav-fab {
+  flex: 0 0 58px; height: 58px; margin: -26px 6px 0; border-radius: 50%; border: 4px solid var(--bg);
+  background: var(--accent);
+  color: var(--on-accent); font-size: 26px; cursor: pointer; box-shadow: 0 10px 24px var(--glow);
+  transition: transform .15s ease;
+}
+.nav-fab:active { transform: scale(.93); }
+
+/* ---------- onboarding ---------- */
+.ob { display: flex; flex-direction: column; min-height: 100%; padding: 30px 26px 34px; }
+.ob-dots { display: flex; gap: 7px; margin-bottom: 26px; }
+.ob-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); transition: all .3s ease; }
+.ob-dots i.on { background: var(--accent); width: 22px; border-radius: 4px; }
+.ob-body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.ob-hero {
+  position: relative; width: 96px; height: 96px; margin-bottom: 20px;
+  display: flex; align-items: center; justify-content: center; font-size: 48px;
+}
+.ob-hero::before, .ob-hero::after {
+  content: ""; position: absolute; border-radius: 50%; pointer-events: none;
+}
+.ob-hero::before { inset: -6px; border: 1px dashed var(--line-2); }
+.ob-hero::after { inset: -24px; border: 1px solid var(--line); }
+.ob-title { font-size: 26px; font-weight: 600; line-height: 1.22; margin-bottom: 12px; letter-spacing: -.02em; }
+.ob-text { color: var(--ink-2); font-size: 15px; line-height: 1.6; }
+.ob-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 15px 16px; display: flex; gap: 13px; align-items: flex-start; margin-top: 11px;
+}
+.ob-card .em { font-size: 25px; line-height: 1.2; }
+.ob-card b { font-size: 15px; }
+.ob-card p { font-size: 13px; color: var(--ink-2); margin-top: 2px; line-height: 1.45; }
+.field { margin-bottom: 15px; }
+.field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 7px; }
+.input {
+  width: 100%; background: var(--surface-2); border: 1.5px solid var(--line); border-radius: 10px;
+  padding: 13px 14px; font-family: inherit; font-size: 15.5px; color: var(--ink); outline: none;
+  transition: border-color .2s ease;
+}
+.input:focus { border-color: var(--accent); }
+textarea.input { resize: none; min-height: 84px; line-height: 1.5; }
+
+/* ---------- entry form ---------- */
+.q { margin-bottom: 20px; }
+.q-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 9px; }
+.q-num {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px; font-weight: 500; color: var(--accent); background: var(--tint);
+  border-radius: 6px; padding: 2px 7px; flex-shrink: 0;
+}
+.q-title { font-weight: 600; font-size: 15.5px; }
+.q-err { display: none; font-size: 12.5px; color: var(--down); margin-top: 7px; font-weight: 500; }
+.q.error .q-err { display: block; }
+.q.error .input, .q.error .emo-grid, .q.error .emo-scroll, .q.error .seg { border-color: var(--down); }
+.q.error .emo-scroll .emo-pill { border-color: var(--down); }
+.mic-field { position: relative; }
+.mic-field textarea { padding-bottom: 48px; }   /* место под кнопку микрофона */
+.mic-in {
+  position: absolute; right: 9px; bottom: 9px; width: 38px; height: 38px;
+  border: none; background: none; border-radius: 50%; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  filter: drop-shadow(0 1px 2px rgba(23, 32, 27, .18));
+}
+.mic-in svg { display: block; width: 34px; height: 34px; }
+.mic-in:active { transform: scale(.92); }
+.emo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 1.5px solid transparent; border-radius: 14px; padding: 2px; }
+.emo-chip {
+  border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px;
+  padding: 11px 4px 9px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  cursor: pointer; font-family: inherit; font-size: 11.5px; font-weight: 500; color: var(--ink-2);
+  transition: all .18s ease;
+}
+.emo-chip .ei { font-size: 23px; }
+.emo-chip.sel { border-color: var(--accent); background: var(--tint); color: var(--accent); font-weight: 600; }
+.seg { display: flex; gap: 7px; border: 1.5px solid transparent; border-radius: 14px; padding: 2px; }
+.seg button {
+  flex: 1; min-height: 64px; border-radius: 10px; border: 1.5px solid var(--line);
+  background: var(--surface); cursor: pointer; font-family: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px;
+  font-size: 11.5px; font-weight: 600; color: var(--ink-2); transition: all .18s ease;
+}
+.seg button .si { font-size: 21px; }
+.seg button.sel-down { border-color: var(--down); background: var(--down-wash); color: var(--down); }
+
+/* ---------- компактная форма записи: всё на один экран ---------- */
+.entry-fit { padding: 16px 16px 28px; }
+.entry-fit .screen-h { margin-bottom: 10px; }
+.entry-fit .q { margin-bottom: 12px; min-width: 0; max-width: 100%; }
+.entry-fit .q-head { margin-bottom: 7px; }
+.entry-fit .scale-btn { min-height: 36px; }
+.entry-fit .seg button {
+  min-height: 46px; flex-direction: row; gap: 6px; padding: 8px 6px; font-size: 10.5px;
+}
+.entry-fit .seg button .si { font-size: 16px; }
+.emo-scroll {
+  display: flex; gap: 7px; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+  padding: 2px; margin: 0 -2px;
+}
+.emo-scroll::-webkit-scrollbar { display: none; }
+.emo-pill {
+  flex: 0 0 auto; width: 78px; scroll-snap-align: start;
+  border: 1.5px solid var(--line); background: var(--surface); border-radius: 12px;
+  padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  cursor: pointer; font-family: inherit; font-size: 10.5px; font-weight: 500; color: var(--ink-2);
+  transition: all .18s ease;
+}
+.emo-pill .ei { font-size: 20px; }
+.emo-pill.sel { border-color: var(--accent); background: var(--tint); color: var(--accent); font-weight: 600; }
+.emo-wrap { position: relative; }
+.emo-arrow {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 3;
+  width: 27px; height: 27px; border-radius: 50%; padding: 0;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+  font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px; font-weight: 600; line-height: 1;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 3px rgba(23, 32, 27, .14);
+  transition: opacity .2s ease;
+}
+.emo-arrow.l { left: -5px; }
+.emo-arrow.r { right: -5px; }
+.emo-arrow:active { transform: translateY(-50%) scale(.9); }
+.emo-arrow.dim { opacity: .3; pointer-events: none; }
+.seg button.sel-up { border-color: var(--up); background: var(--up-wash); color: var(--up); }
+.scale-labels {
+  display: flex; justify-content: space-between; margin-top: 5px; padding: 0 2px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9px; color: var(--ink-3);
+}
+
+/* saved overlay */
+.saved-ov {
+  position: absolute; inset: 0; z-index: 60; display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
+}
+.saved-ov.show { display: flex; animation: screenIn .3s ease both; }
+.check-ring {
+  width: 92px; height: 92px; border-radius: 50%; background: var(--tint);
+  display: flex; align-items: center; justify-content: center;
+}
+.check-ring svg { width: 46px; height: 46px; }
+.check-ring path {
+  stroke: var(--accent); stroke-width: 7; fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw .55s .15s ease forwards;
+}
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.saved-ov .t { font-size: 19px; font-weight: 600; text-align: center; padding: 0 40px; }
+
+/* ---------- home ---------- */
+.aura {
+  position: relative; margin-bottom: 16px;
+}
+.aura::before {
+  content: ""; position: absolute; right: -30px; top: -44px; width: 150px; height: 150px;
+  border-radius: 50%; background: radial-gradient(circle, var(--tint), transparent 70%); pointer-events: none;
+}
+.mini-gauge-card { display: flex; align-items: center; gap: 6px; padding: 14px 16px 10px; }
+.mini-gauge-wrap { width: 150px; flex-shrink: 0; }
+.mini-gauge-info { flex: 1; padding-left: 6px; }
+.kpi { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.kpi .v { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 20px; font-weight: 500; letter-spacing: -.5px; }
+.kpi .l { font-size: 11.5px; color: var(--ink-3); }
+.chips-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500;
+  border-radius: 8px; padding: 6px 11px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
+}
+.chip.good { background: var(--good-bg); color: var(--good); border-color: transparent; }
+.chip.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.entry-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 2px; border-top: 1px solid var(--line); }
+.entry-item:first-of-type { border-top: none; }
+.entry-ei { font-size: 22px; width: 30px; text-align: center; flex-shrink: 0; }
+.entry-tx { font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+.entry-mt { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: var(--ink-3); margin-top: 3px; letter-spacing: .01em; }
+.sc-tag {
+  font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9.5px; font-weight: 500;
+  border-radius: 5px; padding: 2px 6px; margin-left: 7px; white-space: nowrap;
+}
+.sc-tag.down { background: var(--down-wash); color: var(--down); }
+.sc-tag.up { background: var(--up-wash); color: var(--up); }
+.sc-tag.mixed { background: var(--muted-bg); color: var(--ink-2); }
+.nav-cards { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; margin-bottom: 14px; }
+.nav-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 13px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer;
+  font-family: inherit; font-size: 11.5px; font-weight: 500; color: var(--ink-2); transition: transform .15s ease;
+}
+.nav-card:active { transform: scale(.96); }
+.nav-card .ni { font-size: 23px; }
+
+/* ---------- analytics ---------- */
+.period-seg { display: flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin-bottom: 14px; }
+.period-seg button {
+  flex: 1; border: none; background: transparent; border-radius: 7px; min-height: 36px;
+  font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-3); cursor: pointer; transition: all .2s ease;
+}
+.period-seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(23, 32, 27, .10); }
+.hero-num { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 42px; font-weight: 500; line-height: 1; letter-spacing: -1px; }
+.hero-sub { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.suff { display: inline-flex; align-items: center; gap: 8px; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; }
+.suff .dot { width: 8px; height: 8px; border-radius: 50%; }
+.suff.s0 { background: var(--muted-bg); color: var(--ink-2); } .suff.s0 .dot { background: var(--ink-3); }
+.suff.s1 { background: var(--warn-bg); color: var(--warn); } .suff.s1 .dot { background: var(--warn); }
+.suff.s2 { background: var(--good-bg); color: var(--good); } .suff.s2 .dot { background: var(--good); }
+.suff-track { height: 4px; border-radius: 2px; background: var(--line); margin-top: 12px; overflow: hidden; }
+.suff-fill { height: 100%; border-radius: 2px; background: var(--good); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.gauge-wrap { position: relative; margin: 4px auto 0; }
+.gauge-center { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; }
+.gauge-center .gv { font-size: 31px; font-weight: 500; line-height: 1; letter-spacing: -.5px; }
+.gauge-center .gl { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
+.gauge-needle { transition: transform 1.1s cubic-bezier(.25, .9, .3, 1); }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat-tile { background: var(--surface-2); border-radius: 12px; padding: 13px 14px; }
+.stat-tile .st-l { font-size: 11px; color: var(--ink-3); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.stat-tile .st-v { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 21px; font-weight: 500; margin-top: 3px; letter-spacing: -.5px; }
+.stat-tile .st-v small { font-size: 13px; color: var(--ink-3); font-weight: 500; font-family: 'Golos Text', sans-serif; }
+.stat-tile .st-p { font-size: 11.5px; color: var(--ink-2); margin-top: 1px; }
+.meter { height: 4px; border-radius: 2px; margin-top: 9px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 2px; }
+.kdots { display: flex; gap: 6px; }
+.kdots i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.kdots i.f { background: var(--good); }
+.legend { display: flex; gap: 15px; font-size: 11.5px; color: var(--ink-2); margin-bottom: 6px; flex-wrap: wrap; }
+.legend .key { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.legend .sw { width: 16px; height: 3px; border-radius: 1px; }
+.chart-box { position: relative; }
+.chart-box svg { width: 100%; height: auto; display: block; }
+.chart-tip {
+  position: absolute; pointer-events: none; background: var(--ink); color: var(--bg);
+  border-radius: 8px; padding: 6px 9px; line-height: 1.5; white-space: nowrap;
+  font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px;
+  transform: translate(-50%, -110%); opacity: 0; transition: opacity .15s ease; z-index: 5;
+}
+.chart-tip b { font-weight: 600; }
+.emo-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.emo-row .ei { font-size: 18px; width: 24px; text-align: center; }
+.emo-row .en { width: 92px; font-size: 12.5px; color: var(--ink-2); font-weight: 500; flex-shrink: 0; }
+.emo-bar { flex: 1; height: 10px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.emo-bar i { display: block; height: 100%; border-radius: 2px; background: var(--up); }
+.emo-row .ec { width: 26px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* ---------- AI screens ---------- */
+.ai-msg {
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px;
+  padding: 15px 16px; font-size: 14px; line-height: 1.62; color: var(--ink);
+}
+.ai-msg p + p { margin-top: 10px; }
+.ai-msg b { font-weight: 700; }
+.ai-sec { margin-top: 14px; }
+.ai-sec h4 { font-size: 13px; font-weight: 700; margin-bottom: 7px; display: flex; align-items: center; gap: 7px; }
+.ai-sec ul { padding-left: 19px; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
+.ai-sec li + li { margin-top: 4px; }
+.theme-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.theme-chips .chip { background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); }
+.reco-block { border-radius: 12px; padding: 14px 15px; margin-bottom: 10px; }
+.reco-block h4 { font-size: 13px; font-weight: 700; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.reco-block ul { padding-left: 19px; font-size: 13.5px; line-height: 1.55; }
+.reco-block li + li { margin-top: 5px; }
+.reco-green { background: var(--good-bg); } .reco-green h4 { color: var(--good); } .reco-green li { color: var(--ink); }
+.reco-amber { background: var(--warn-bg); } .reco-amber h4 { color: var(--warn); } .reco-amber li { color: var(--ink); }
+.reco-red { background: var(--down-wash); } .reco-red h4 { color: var(--down); } .reco-red li { color: var(--ink); }
+.loader { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 46px 0; }
+.spin {
+  width: 42px; height: 42px; border-radius: 50%;
+  border: 3.5px solid var(--line); border-top-color: var(--accent);
+  animation: rot 0.9s linear infinite;
+}
+@keyframes rot { to { transform: rotate(360deg); } }
+.loader .lt { font-size: 14px; color: var(--ink-2); }
+.typing { display: flex; gap: 5px; align-items: center; height: 20px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: .18s; } .typing i:nth-child(3) { animation-delay: .36s; }
+@keyframes blink { 0%, 70%, 100% { opacity: .25; } 35% { opacity: 1; } }
+.chat-log { display: flex; flex-direction: column; gap: 9px; margin-bottom: 12px; }
+.chat-bub { max-width: 86%; border-radius: 14px; padding: 11px 13px; font-size: 13.5px; line-height: 1.5; }
+.chat-bub.bot { background: var(--surface); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 4px; }
+.chat-bub.me { background: var(--accent); color: var(--on-accent); align-self: flex-end; border-bottom-right-radius: 4px; }
+.chat-row { display: flex; gap: 9px; }
+.chat-row .input { flex: 1; }
+.sendbtn { width: 50px; border-radius: 11px; border: none; background: var(--accent); color: var(--on-accent); font-size: 18px; cursor: pointer; flex-shrink: 0; box-shadow: 0 8px 18px -10px var(--glow); }
+
+/* ---------- settings ---------- */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.set-row:first-of-type { border-top: none; }
+.set-row .sr-l { font-size: 14px; font-weight: 500; }
+.set-row .sr-l small { display: block; font-size: 11.5px; color: var(--ink-3); font-weight: 400; margin-top: 2px; }
+.switch { position: relative; width: 50px; height: 30px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 100%; height: 100%; position: absolute; cursor: pointer; z-index: 2; margin: 0; }
+.switch .tr { position: absolute; inset: 0; border-radius: 15px; background: var(--line-2); transition: background .25s ease; }
+.switch .th { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: 0 2px 6px rgba(23, 32, 27, .2); transition: transform .25s ease; }
+.switch input:checked ~ .tr { background: var(--accent); }
+.switch input:checked ~ .th { transform: translateX(20px); }
+.mat-item { display: flex; align-items: center; gap: 11px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.mat-item .mi { font-size: 19px; }
+.mat-item .mt { color: var(--ink-3); font-size: 10.5px; margin-left: auto; white-space: nowrap; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+/* ---------- toast ---------- */
+#toast {
+  position: absolute; left: 50%; bottom: 96px; transform: translate(-50%, 20px); z-index: 70;
+  background: var(--ink); color: var(--bg); border-radius: 10px; padding: 11px 17px;
+  font-size: 13px; font-weight: 500; max-width: 85%; text-align: center;
+  opacity: 0; pointer-events: none; transition: all .3s cubic-bezier(.2, .8, .2, 1);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+.note { font-size: 11.5px; color: var(--ink-3); line-height: 1.5; }
+
+/* ---------- каталог сценариев ---------- */
+.sc-card {
+  border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface);
+  padding: 12px 13px; margin-bottom: 9px; cursor: pointer; transition: all .18s ease;
+}
+.sc-card.sel { border-color: var(--accent); background: var(--tint); }
+.sc-card .sc-h { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.sc-card .sc-h .sc-check { margin-left: auto; color: var(--accent); font-size: 15px; }
+.sc-card .sc-d { font-size: 12px; color: var(--ink-2); line-height: 1.45; margin-top: 4px; }
+.sc-card .sc-m { font-size: 11px; line-height: 1.45; margin-top: 7px; }
+.sc-card .sc-m b.down { color: var(--down); font-weight: 600; }
+.sc-card .sc-m b.up { color: var(--up); font-weight: 600; }
+.sc-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+
+/* ---------- ежедневный чекап ---------- */
+.checkup-card { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.checkup-card:active { transform: scale(.985); }
+.checkup-card .cc-ico { font-size: 24px; flex-shrink: 0; }
+.checkup-card .cc-t { font-weight: 600; font-size: 14px; }
+.checkup-card .cc-s { font-size: 11px; color: var(--ink-3); margin-top: 2px; }
+.checkup-card .cc-s .mono { color: var(--ink-2); }
+.checkup-card .cc-arrow { margin-left: auto; color: var(--ink-3); font-size: 18px; }
+.cu-param { margin-bottom: 16px; }
+.cu-head { display: flex; align-items: baseline; gap: 9px; }
+.cu-head .ci { font-size: 19px; }
+.cu-head .cn { font-weight: 600; font-size: 15px; }
+.cu-about { font-size: 12px; color: var(--ink-3); margin-top: 2px; line-height: 1.4; }
+.scale-row { display: flex; gap: 5px; margin-top: 11px; }
+.scale-btn {
+  flex: 1; min-height: 40px; border-radius: 9px; border: 1.5px solid var(--line);
+  background: var(--surface); font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; transition: all .15s ease;
+}
+.scale-btn.sel-z0 { border-color: var(--down); background: var(--down-wash); color: var(--down); }
+.scale-btn.sel-z1 { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+.scale-btn.sel-z2 { border-color: var(--good); background: var(--good-bg); color: var(--good); }
+.scale-btn.sel-accent { border-color: var(--accent); background: var(--tint); color: var(--accent); font-weight: 600; }
+.scale-desc { font-size: 11.5px; color: var(--ink-2); line-height: 1.45; margin-top: 8px; }
+.chip.bad { background: var(--down-wash); color: var(--down); border-color: transparent; }
+
+/* ---------- цели ---------- */
+.goal-row { display: flex; gap: 8px; margin-top: 10px; }
+.goal-row .btn { flex: 1; }
+
+svg text { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div id="app"></div>
+    <nav class="nav hidden" id="nav">
+      <button class="nav-item" data-go="home"><span class="ico">🏠</span>Главная</button>
+      <button class="nav-item" data-go="analytics"><span class="ico">📈</span>Аналитика</button>
+      <button class="nav-fab" data-go="entry" title="Записать состояние">＋</button>
+      <button class="nav-item" data-go="analysis"><span class="ico">🧠</span>Разбор</button>
+      <button class="nav-item" data-go="settings"><span class="ico">⚙️</span>Ещё</button>
+    </nav>
+    <div class="saved-ov" id="savedOv">
+      <div class="check-ring">
+        <svg viewBox="0 0 52 52"><path d="M14 27 L23 36 L38 18"/></svg>
+      </div>
+      <div class="t">Благодарю, информация<br>о состоянии сохранена</div>
+    </div>
+    <div id="toast"></div>
+  </div>
+  <div class="stage-caption">Дневник состояний · интерактивный прототип · демо-данные</div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   СОСТОЯНИЕ И ДАННЫЕ
+   ===================================================================== */
+var LS_KEY = 'dsj-prototype-v1';
+
+var EMOTIONS_ALL = [
+  { n: 'Радость', i: '😊', c: 'positive' }, { n: 'Тревога', i: '😰', c: 'negative' },
+  { n: 'Грусть', i: '😔', c: 'negative' },  { n: 'Злость', i: '😡', c: 'negative' },
+  { n: 'Пустота', i: '😶', c: 'neutral' },  { n: 'Перегруз', i: '🤯', c: 'negative' },
+  { n: 'Спокойствие', i: '😌', c: 'positive' }, { n: 'Стыд', i: '😳', c: 'negative' },
+  { n: 'Благодарность', i: '🙏', c: 'positive' }, { n: 'Страх', i: '😨', c: 'negative' },
+  { n: 'Надежда', i: '🌱', c: 'positive' }, { n: 'Усталость', i: '😴', c: 'neutral' },
+  { n: 'Раздражение', i: '😤', c: 'negative' }, { n: 'Интерес', i: '🤔', c: 'positive' }
+];
+var EMO_BY_NAME = {};
+EMOTIONS_ALL.forEach(function (e) { EMO_BY_NAME[e.n] = e; });
+
+/* ---------- каталог сценариев (демо; пополнится материалами заказчика) ----------
+   В каждом сценарии описаны ослабляющие (сдерживающие) и усиливающие
+   (поддерживающие рост) проявления — это словарь для записей и ИИ-разборов. */
+var SCENARIO_CATALOG = [
+  { id: 'hero', icon: '🜂', name: 'Путь героя',
+    desc: 'Сам создаю кризис и аврал, чтобы потом героически прорываться к результату. Война на преодоление вместо размеренного движения по плану.',
+    down: 'хаос из дедлайнов, усилие «через не могу», перегруз, срыв сроков',
+    up: 'разложить задачу на шаги, ранжировать по матрице и спокойно идти по плану' },
+  { id: 'avoider', icon: '🌫', name: 'Избегатор',
+    desc: 'Долго обдумываю шаги, откладываю и в итоге не делаю. Боюсь выбрать «не лучший» шаг — и не выбираю никакого.',
+    down: 'откладывание, идеи «в стол», бег по кругу «идея — шажок — стоп»',
+    up: 'делать частями и своевременно, не накапливая' },
+  { id: 'nedovod', icon: '🧩', name: 'Недоведёнщик',
+    desc: 'Делаю шаг, вижу дальнейший путь — и останавливаюсь. Закидываю себя объёмом идей без ранжирования и сам строю стену, через которую потом тяжело перебираться.',
+    down: 'куча несистематизированных идей, стопор перед выбором, «посыпание головы пеплом»',
+    up: 'методично следовать главному и доводить начатое до результата' },
+  { id: 'victim', icon: '☔️', name: 'Жертва обстоятельств',
+    desc: '«Со мной делают обстоятельства»: расстраиваюсь от непредвиденного, виню ситуации и людей.',
+    down: 'расстройство от любого непредвиденного события, обида, ожидание спасения со стороны',
+    up: 'спокойно реагировать на любую ситуацию и находить, как использовать её себе на благо' },
+  { id: 'rescuer', icon: '🛟', name: 'Спасатель',
+    desc: 'Лезу спасать, когда об этом не просят: беру чужие задачи и эмоции на себя, обесценивая чужие мнения и чувства.',
+    down: 'навязанная помощь, чужие задачи, раздражение «ничего не ценят»',
+    up: 'помогать по запросу, уважать чужие мнения, чувства и границы' },
+  { id: 'approval', icon: '🎭', name: 'Оценкозависимость',
+    desc: 'Переживаю, что подумают люди: кручу сказанное, отменяю свои решения, живу с оглядкой.',
+    down: 'кручение ситуаций задним числом, отказ от своего, страх чужой оценки',
+    up: 'делать то, что важно мне; в критике вычленять зерно истины, остальное пропускать' },
+  { id: 'devalue', icon: '🕳', name: 'Обесценивание себя',
+    desc: 'Обесцениваю свои усилия и результаты: «недостаточно», «у других лучше», «просто повезло».',
+    down: 'игнорирование своих достижений, сравнение не в свою пользу, упадок сил',
+    up: 'фиксировать и признавать свои шаги и результаты, опираться на них' }
+];
+var SC_BY_ID = {};
+SCENARIO_CATALOG.forEach(function (sc) { SC_BY_ID[sc.id] = sc; });
+
+/* ---------- ежедневный чекап: методика «Самооценка состояний» ----------
+   Три независимых параметра, 1–10, с описаниями баллов и интерпретацией
+   диапазонов (1–3 восстановление, 4–6 средний уровень, 7–8 хорошее, 9–10
+   высокий ресурс). Полная логика рекомендаций — в исходном документе. */
+var CHECKUP_PARAMS = [
+  { k: 'physical', icon: '💪', name: 'Физическое', about: 'Энергия, сон, питание, боль, усталость, тонус — за последние 24 часа',
+    scale: ['Нет сил, сильная боль или истощение, трудно встать', 'Очень слаб, выраженная усталость или дискомфорт', 'Низкая энергия, заметная усталость или боль', 'Энергии меньше обычного, есть усталость или дискомфорт', 'Средне: сил на базовые дела хватает, но быстро устаю', 'Удовлетворительно: силы есть, небольшая усталость', 'Хорошо: бодрость, тело без заметного дискомфорта', 'Очень хорошо: энергии много, тело комфортно', 'Отлично: бодрость, лёгкость, нет боли и усталости', 'Максимум: полный ресурс, тело готово к нагрузке'] },
+  { k: 'emotional', icon: '💗', name: 'Психо-эмоциональное', about: 'Эмоции, настроение и способность с ними справляться',
+    scale: ['Тяжёлые эмоции, паника или отчаяние, не справляюсь', 'Эмоции сильно мешают, регулировать трудно', 'Настроение плохое, тревога или раздражение, справляюсь с трудом', 'Эмоции нестабильны, но частично регулирую', 'Нейтрально или смешанно, эмоции под контролем', 'Настроение скорее ровное, небольшие колебания', 'Настроение ровное, эмоции управляемые', 'Позитивный фон, эмоциональная устойчивость', 'Спокойствие или радость, легко регулирую эмоции', 'Устойчивое спокойствие и позитив, эмоции под контролем'] },
+  { k: 'mental', icon: '🧠', name: 'Ментальное', about: 'Ясность ума, внимание, память, скорость мышления',
+    scale: ['«Туман в голове», не могу сосредоточиться, мысли разбегаются', 'Внимание почти не держится, понимание затруднено', 'Сосредоточенность слабая, память подводит', 'Внимание снижено, думаю медленнее', 'Ум работает обычно, но без запаса', 'Внимание достаточное, небольшая рассеянность', 'Ум ясный, сосредоточенность хорошая', 'Ясность и продуктивность высокие', 'Ум очень ясный, внимание устойчивое', 'Пик ясности, фокуса и памяти'] }
+];
+function checkupZone(v) {
+  if (v == null) return null;
+  if (v <= 3) return { z: 0, label: 'низкий ресурс — нужно восстановление', cls: 'bad' };
+  if (v <= 6) return { z: 1, label: 'средний уровень — есть напряжение', cls: 'warn' };
+  if (v <= 8) return { z: 2, label: 'хорошее состояние', cls: 'good' };
+  return { z: 2, label: 'высокий ресурс', cls: 'good' };
+}
+function checkupAdvice(cu) {
+  var vals = [cu.physical, cu.emotional, cu.mental];
+  if (vals.some(function (v) { return v <= 3; }))
+    return 'Есть оценка 1–3: предложите себе восстановление — сон, еда, вода, отдых, снижение нагрузки.';
+  if (vals.every(function (v) { return v >= 9; }))
+    return 'Высокий ресурс по всем параметрам — хорошее время для сложных задач.';
+  if (vals.every(function (v) { return v >= 7; }))
+    return 'Хорошее состояние — фиксируйте, что его поддерживает.';
+  return 'Средний уровень: мягкие рекомендации и повторная оценка позже в течение дня.';
+}
+
+function defaultState() {
+  return {
+    onboarded: false,
+    obStep: 0,
+    user: { name: '', age: '', theme: 'light', notify: false, notifyTime: '21:00' },
+    scenarios: [],            // выбранные id из SCENARIO_CATALOG
+    goals: { text: '', files: [] },   // цели: текст + прикреплённые файлы
+    emotions: ['Тревога', 'Радость', 'Усталость', 'Спокойствие', 'Пустота', 'Надежда'],
+    materials: [
+      { title: 'Методичка «Сценарии и как их менять»', type: 'pdf' },
+      { title: 'Тезисы: усиливающие проявления', type: 'txt' }
+    ],
+    entries: [],
+    checkups: []              // ежедневные чекапы: {ts, physical, emotional, mental, note}
+  };
+}
+
+var state = defaultState();
+try {
+  var saved = localStorage.getItem(LS_KEY);
+  if (saved) {
+    var p = JSON.parse(saved);
+    if (p && p.user) {
+      var defUser = defaultState().user;                       // отдельный объект — не aliases
+      state = Object.assign(defaultState(), p);
+      state.user = Object.assign(defUser, p.user);              // возраст и др. поля не теряются
+      state.goals = Object.assign({ text: '', files: [] }, p.goals || {});
+      if (!state.checkups || !state.checkups.length) state.checkups = state.entries.length > 20 ? seedCheckups() : [];
+      // миграция терминологии: «старый/новый сценарий» → ослабляющие/усиливающие проявления
+      state.entries.forEach(function (e) {
+        if (e.scenario === 'old') e.scenario = 'down';
+        else if (e.scenario === 'new') e.scenario = 'up';
+      });
+    }
+  }
+} catch (e) { /* прототип: игнорируем повреждённое хранилище */ }
+
+function persist() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {} }
+
+/* ---------- демо-данные (детерминированные) ---------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+var POOLS = {
+  oldWork: [
+    'Завал на работе, горящие дедлайны, чувство, что не успеваю',
+    'Разговор с руководителем про сроки, внутри всё сжалось',
+    'Долгая планёрка, после неё ощущение бессмысленности',
+    'Опять переделываю задачу из-за новых вводных',
+    'Полдня прокрастинировал, потом делал всё в спешке и панике'
+  ],
+  oldEve: [
+    'Вечером скроллил ленту до полуночи, ощущение пустоты',
+    'Поссорился с близкими из-за мелочи',
+    'Отменил встречу, потому что не было сил',
+    'Тревожные мысли о завтрашнем дне, не мог уснуть',
+    'Ругал себя за то, что мало успел за день'
+  ],
+  newWalk: [
+    'Прогулка в парке после обеда, дышалось легко',
+    'Сходил пешком вместо такси, по пути слушал птиц',
+    'Утренняя прогулка вдоль реки, тихо и спокойно'
+  ],
+  newPeople: [
+    'Звонок с другом, много смеялись',
+    'Тёплая встреча с близкими, было спокойно',
+    'Помог соседке с сумками, было приятно'
+  ],
+  newSelf: [
+    'Позанимался на гитаре, уже получается мелодия',
+    'Приготовил новый рецепт, ужин удался',
+    'Прочитал главу книги в тишине',
+    'Сделал зарядку утром, тело бодрое',
+    'Записал мысли на бумагу, стало яснее'
+  ],
+  mixed: [
+    'Начал день бодро, к вечеру скатился в тревогу',
+    'Было спокойно, но письмо с работы вернуло напряжение',
+    'И радость от прогулки, и фоновая тревога одновременно'
+  ],
+  comments: ['', '', '', 'заметил зажатые плечи', 'помогло выключить телефон', 'после разговора стало легче', 'хочется повторить', 'триггер — недосып', '']
+};
+
+function seedEntries() {
+  var rnd = mulberry32(20260820);
+  var out = [];
+  var pick = function (arr) { return arr[Math.floor(rnd() * arr.length)]; };
+  var DAYS = 118;
+  for (var d = DAYS; d >= 0; d--) {
+    var dt = new Date(); dt.setHours(12, 0, 0, 0); dt.setDate(dt.getDate() - d);
+    var dow = dt.getDay();
+    var frac = 1 - d / DAYS;                       // 0 → 1: прогресс во времени
+    var pUp = 0.34 + 0.24 * frac;                   // усиливающие проявления крепнут
+    var mk = function (sc, emo, txt, hh, mm, pool) {
+      var e = new Date(dt); e.setHours(hh, mm, 0, 0);
+      out.push({
+        id: 'e' + d + '-' + out.length, ts: e.getTime(),
+        event: txt, emotion: emo, intensity: 4 + Math.floor(rnd() * 5),
+        scenario: sc, comment: pick(POOLS.comments)
+      });
+    };
+    var weekday = dow >= 1 && dow <= 5;
+    if (weekday) {
+      if (rnd() < 0.78) mk(rnd() < pUp * 0.45 ? 'up' : 'down', null, pick(POOLS.oldWork), 9 + Math.floor(rnd() * 2), 10 + Math.floor(rnd() * 40), 'oldWork');
+      if (rnd() < 0.66) mk(rnd() < pUp ? 'up' : 'down', null, rnd() < pUp ? pick(POOLS.newSelf) : pick(POOLS.oldEve), 20 + Math.floor(rnd() * 2), Math.floor(rnd() * 50), 'oldEve');
+      if (rnd() < 0.14) mk('mixed', null, pick(POOLS.mixed), 13, 30, 'mixed');
+    } else {
+      if (rnd() < 0.72) mk(rnd() < pUp + 0.18 ? 'up' : 'down', null, rnd() < 0.5 ? pick(POOLS.newWalk) : pick(POOLS.newPeople), 11 + Math.floor(rnd() * 4), Math.floor(rnd() * 55), 'newWalk');
+      if (rnd() < 0.3) mk('down', null, pick(POOLS.oldEve), 21, Math.floor(rnd() * 40), 'oldEve');
+      if (rnd() < 0.12) mk('mixed', null, pick(POOLS.mixed), 17, 20, 'mixed');
+    }
+  }
+  // проставляем эмоции по смыслу проявления
+  var EMO = {
+    down: ['Тревога', 'Раздражение', 'Усталость', 'Пустота', 'Перегруз', 'Злость'],
+    up: ['Спокойствие', 'Радость', 'Благодарность', 'Интерес', 'Надежда'],
+    mixed: ['Надежда', 'Тревога', 'Усталость']
+  };
+  out.forEach(function (e) {
+    var list = EMO[e.scenario];
+    e.emotion = list[Math.floor(rnd() * list.length)];
+    if (e.scenario === 'down' && rnd() < 0.4) e.intensity = Math.min(10, e.intensity + 2);
+  });
+  return out.sort(function (a, b) { return a.ts - b.ts; });
+}
+
+/* демо-чекапы: ресурс трёх состояний медленно растёт со временем */
+function seedCheckups() {
+  var rnd = mulberry32(20260821);
+  var out = [];
+  var DAYS = 60;
+  for (var d = DAYS; d >= 0; d--) {
+    if (rnd() < 0.12) continue;               // не каждый день
+    var frac = 1 - d / DAYS;
+    var base = 4.4 + 2.2 * frac;              // восстановление ресурса
+    var dt = new Date(); dt.setHours(21, 5 + Math.floor(rnd() * 40), 0, 0); dt.setDate(dt.getDate() - d);
+    var mkv = function () { return Math.max(1, Math.min(10, Math.round(base + (rnd() * 2.4 - 1.2)))); };
+    out.push({ ts: dt.getTime(), physical: mkv(), emotional: mkv(), mental: mkv(), note: '' });
+  }
+  return out;
+}
+
+/* =====================================================================
+   УТИЛИТЫ
+   ===================================================================== */
+/* иконка микрофона по референсу заказчика: круг с градиентно-голубым фоном,
+   белый filled-микрофон — капсула с прорезями, дужка, ножка, основание */
+function micIconSVG() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="11.3" fill="#1BA6DF" stroke="#0B76A0" stroke-width="0.7"/>' +
+    '<g>' +
+    '<rect x="8.9" y="4.7" width="6.2" height="8.1" rx="3.1" fill="#fff"/>' +
+    '<path d="M10 7 h4 M10 9 h4 M10 11 h4" stroke="#1BA6DF" stroke-width="0.85" stroke-linecap="round"/>' +
+    '<path d="M6.9 10.5 a5.1 5.1 0 0 0 10.2 0" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>' +
+    '<rect x="11.15" y="15.4" width="1.7" height="2.8" rx="0.85" fill="#fff"/>' +
+    '<rect x="8.4" y="18.4" width="7.2" height="1.7" rx="0.85" fill="#fff"/>' +
+    '</g></svg>';
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function plural(n, one, few, many) {
+  var m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+var MONTHS_R = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+function fmtDate(ts) { var d = new Date(ts); return d.getDate() + ' ' + MONTHS_R[d.getMonth()]; }
+function fmtDateFull(ts) { var d = new Date(ts); return d.getDate() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear(); }
+function fmtTime(ts) { var d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function dayKey(ts) { var d = new Date(ts); d.setHours(12, 0, 0, 0); return d.getTime(); }
+function greeting() {
+  var h = new Date().getHours();
+  if (h < 6) return 'Доброй ночи';
+  if (h < 12) return 'Доброе утро';
+  if (h < 18) return 'Добрый день';
+  return 'Добрый вечер';
+}
+
+/* =====================================================================
+   СТАТИСТИКА
+   ===================================================================== */
+function entriesInDays(days) {
+  var from = Date.now() - days * 86400000;
+  return state.entries.filter(function (e) { return e.ts >= from; });
+}
+function calcStats(list) {
+  var s = { total: list.length, down: 0, up: 0, mixed: 0, intSum: 0, emoCount: {}, days: {} };
+  list.forEach(function (e) {
+    if (e.scenario === 'down') s.down++; else if (e.scenario === 'up') s.up++; else s.mixed++;
+    s.intSum += e.intensity;
+    s.emoCount[e.emotion] = (s.emoCount[e.emotion] || 0) + 1;
+    s.days[dayKey(e.ts)] = 1;
+  });
+  var base = s.down + s.up;
+  s.pUp = base ? Math.round(100 * s.up / base) : null;       // баланс без смешанных
+  s.pDown = base ? Math.round(100 * s.down / base) : null;
+  s.avgInt = s.total ? (s.intSum / s.total).toFixed(1) : null;
+  s.activeDays = Object.keys(s.days).length;
+  s.topEmo = null;
+  var best = 0;
+  for (var k in s.emoCount) if (s.emoCount[k] > best) { best = s.emoCount[k]; s.topEmo = k; }
+  return s;
+}
+function sufficiency(n) {
+  if (n < 10) return { cls: 's0', label: 'Мало данных', icon: '○' };
+  if (n < 30) return { cls: 's1', label: 'Данные накапливаются', icon: '◐' };
+  return { cls: 's2', label: 'Достаточно для анализа', icon: '●' };
+}
+function streak() {
+  var days = {};
+  state.entries.forEach(function (e) { days[dayKey(e.ts)] = 1; });
+  var cur = dayKey(Date.now()); var n = 0;
+  if (!days[cur]) { cur -= 86400000; if (!days[cur]) return 0; }
+  while (days[cur]) { n++; cur -= 86400000; }
+  return n;
+}
+function todayCheckup() {
+  var k = dayKey(Date.now());
+  for (var i = state.checkups.length - 1; i >= 0; i--) {
+    if (dayKey(state.checkups[i].ts) === k) return state.checkups[i];
+  }
+  return null;
+}
+/* корзины для графика: 7/30 дней → по дням, 90/365 → по неделям */
+function buckets(days) {
+  var list = entriesInDays(days), weekly = days > 31, out = [], from = Date.now() - days * 86400000;
+  var map = {};
+  list.forEach(function (e) {
+    var d = new Date(e.ts); d.setHours(12, 0, 0, 0);
+    var rawKey = weekly
+      ? Math.floor((d.getTime() - from) / (7 * 86400000))
+      : Math.floor((d.getTime() - from) / 86400000);
+    var maxKey = (weekly ? Math.ceil(days / 7) : days) - 1;
+    var key = Math.max(0, Math.min(maxKey, rawKey));   // «сегодня» не должно выпадать из графика
+    if (!map[key]) map[key] = { key: key, ts: d.getTime(), down: 0, up: 0 };
+    if (e.scenario === 'down') map[key].down++; else if (e.scenario === 'up') map[key].up++;
+  });
+  var n = weekly ? Math.ceil(days / 7) : days;
+  for (var i = 0; i < n; i++) {
+    var b = map[i] || { key: i, ts: from + (weekly ? (i * 7 + 3.5) * 86400000 : i * 86400000), down: 0, up: 0 };
+    out.push(b);
+  }
+  return out;
+}
+/* частотный анализ слов (темы для ИИ) */
+var STOP = ('который,которая,которое,потому,чтобы,тогда,только,очень,себя,меня,себя,опять,после,перед,весь,целый,было,стало,стала,стало,чувство,ощущение,внутри,сегодня,вчера,завтра,утром,вечером,днём,потом,немного,чуть,также,как-то,маршрута,времени,день,дня,дней,был,была,были,есть,много,меньше,больше,половина,полдня,сначала,потом').split(',');
+function topWords(list, limit) {
+  var freq = {};
+  list.forEach(function (e) {
+    var words = (e.event + ' ' + (e.comment || '')).toLowerCase().match(/[а-яёa-z]{4,}/g) || [];
+    words.forEach(function (w) { if (STOP.indexOf(w) < 0) freq[w] = (freq[w] || 0) + 1; });
+  });
+  return Object.keys(freq).sort(function (a, b) { return freq[b] - freq[a]; })
+    .filter(function (w) { return freq[w] >= 2; }).slice(0, limit || 3)
+    .map(function (w) { return { w: w, n: freq[w] }; });
+}
+function shareDownWeekday(list) {   // доля «ослабляющих» записей, пришедшихся на будни
+  var dw = 0, d = 0;
+  list.forEach(function (e) {
+    if (e.scenario === 'down') { d++; var w = new Date(e.ts).getDay(); if (w >= 1 && w <= 5) dw++; }
+  });
+  return d ? Math.round(100 * dw / d) : null;
+}
+function shareUpWeekend(list) {
+  var uw = 0, u = 0;
+  list.forEach(function (e) {
+    if (e.scenario === 'up') { u++; var w = new Date(e.ts).getDay(); if (w === 0 || w === 6) uw++; }
+  });
+  return u ? Math.round(100 * uw / u) : null;
+}
+function trendPUp(days) {  // вторая половина против первой
+  var half = days / 2;
+  var a = calcStats(entriesInDays(days).filter(function (e) { return e.ts < Date.now() - half * 86400000; }));
+  var b = calcStats(entriesInDays(half));
+  if (a.pUp == null || b.pUp == null) return null;
+  return { was: a.pUp, now: b.pUp };
+}
+
+/* =====================================================================
+   РОУТЕР
+   ===================================================================== */
+var current = null;
+function go(name, params) {
+  current = name;
+  var app = document.getElementById('app');
+  var builders = {
+    onboarding: buildOnboarding, home: buildHome, entry: buildEntry, analytics: buildAnalytics,
+    checkup: buildCheckup, test: buildTest, analysis: buildAnalysis, reco: buildReco, settings: buildSettings
+  };
+  app.innerHTML = '';
+  var section = builders[name](params || {});
+  app.appendChild(section);
+  var noNav = { onboarding: 1, entry: 1, checkup: 1 };
+  document.getElementById('nav').classList.toggle('hidden', !!noNav[name]);
+  app.scrollTop = 0;
+  document.querySelectorAll('.nav-item').forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-go') === name || (name === 'test' && b.getAttribute('data-go') === 'analytics') || (name === 'reco' && b.getAttribute('data-go') === 'analysis'));
+  });
+  afterRender(name, section);
+}
+document.querySelectorAll('[data-go]').forEach(function (b) {
+  b.addEventListener('click', function () { go(b.getAttribute('data-go')); });
+});
+function afterRender(name, section) {
+  if (name === 'home') animateGauge(section.querySelector('.gauge-needle'), section, 'mini');
+  if (name === 'analytics') {
+    animateGauge(section.querySelector('.gauge-needle'), section, 'big');
+    var f = section.querySelector('.suff-fill'); if (f) requestAnimationFrame(function () { f.style.width = Math.min(100, 100 * calcStats(entriesInDays(state.period || 30)).total / 30) + '%'; });
+  }
+}
+function animateGauge(needle, section) {
+  if (!needle) return;
+  var target = needle.getAttribute('data-target');
+  requestAnimationFrame(function () { requestAnimationFrame(function () { needle.style.transform = 'rotate(' + target + 'deg)'; }); });
+}
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2600);
+}
+
+/* =====================================================================
+   SVG-ПОСТРОИТЕЛИ (спидометр и графики)
+   ===================================================================== */
+/* Полукруглый спидометр в духе Яндекс.Интернетометра:
+   зона 0–35 % — доминируют ослабляющие проявления, 35–65 — равновесие,
+   65–100 — доминируют усиливающие проявления. */
+function gaugeSVG(pUp, total, opts) {
+  opts = opts || {};
+  var W = opts.small ? 168 : 288, H = opts.small ? 104 : 176;
+  var cx = W / 2, cy = H - (opts.small ? 17 : 24), r = cx - (opts.small ? 16 : 24);
+  var sw = opts.small ? 11 : 15;
+  function pt(pct, rad) {
+    var a = Math.PI * (1 - pct / 100);
+    return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)];
+  }
+  function arc(p1, p2, rad) {
+    var a = pt(p1, rad), b = pt(p2, rad);
+    return 'M ' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ' A ' + rad + ' ' + rad + ' 0 0 1 ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1);
+  }
+  var v = (pUp == null) ? 50 : pUp;
+  var ticks = '';
+  for (var i = 0; i <= 10; i++) {
+    var p = i * 10;
+    var long = (p === 0 || p === 35 || p === 65 || p === 100);
+    var i1 = pt(p, r - sw / 2 - 2), i2 = pt(p, r - sw / 2 - 2 - (long ? 8 : 4));
+    var tstroke = p === 0 ? 'var(--down)' : p === 100 ? 'var(--up)' : (long ? 'var(--ink-3)' : 'var(--line-2)');
+    ticks += '<line x1="' + i1[0].toFixed(1) + '" y1="' + i1[1].toFixed(1) + '" x2="' + i2[0].toFixed(1) + '" y2="' + i2[1].toFixed(1) + '" stroke="' + tstroke + '" stroke-width="' + (long ? 2 : 1) + '" stroke-linecap="round"/>';
+  }
+  var lblSize = opts.small ? 9 : 11;
+  var l1 = pt(0, r + 2), l2 = pt(100, r + 2);
+  var html =
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Баланс проявлений">' +
+    '<path d="' + arc(0, 100, r) + '" fill="none" stroke="var(--line)" stroke-width="' + sw + '" stroke-linecap="round"/>' +
+    '<path d="' + arc(1.2, 34, r) + '" fill="none" stroke="var(--down-wash)" stroke-width="' + sw + '"/>' +
+    '<path d="' + arc(36, 64, r) + '" fill="none" stroke="var(--warn-bg)" stroke-width="' + sw + '"/>' +
+    '<path d="' + arc(66, 98.8, r) + '" fill="none" stroke="var(--up-wash)" stroke-width="' + sw + '"/>' +
+    ticks +
+    '<text x="' + l1[0].toFixed(0) + '" y="' + (l1[1] + lblSize + 2).toFixed(0) + '" text-anchor="middle" font-size="' + lblSize + '" fill="var(--down)" font-weight="600">Ослабляющие</text>' +
+    '<text x="' + l2[0].toFixed(0) + '" y="' + (l2[1] + lblSize + 2).toFixed(0) + '" text-anchor="middle" font-size="' + lblSize + '" fill="var(--up)" font-weight="600">Усиливающие</text>';
+  if (!opts.small) {
+    html += '<g class="gauge-needle" data-target="' + ((v - 50) * 1.8).toFixed(1) + '" style="transform-origin: ' + cx + 'px ' + cy + 'px; transform: rotate(-90deg);">' +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + cx + '" y2="' + (cy - r + sw / 2 + 14) + '" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="var(--ink)"/>' +
+      '</g>';
+  } else {
+    html += '<g class="gauge-needle" data-target="' + ((v - 50) * 1.8).toFixed(1) + '" style="transform-origin: ' + cx + 'px ' + cy + 'px; transform: rotate(-90deg);">' +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + cx + '" y2="' + (cy - r + 8) + '" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>' +
+      '</g>';
+  }
+  html += '</svg>';
+  return html;
+}
+
+/* График динамики: линии 2px с 10 % заливкой ИЛИ стек столбцов (2px зазор). */
+function chartSVG(bs, mode, weekly) {
+  var W = 340, H = 190, padL = 24, padR = 12, padT = 16, padB = 26;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var maxY = 1;
+  bs.forEach(function (b) { maxY = Math.max(maxY, b.down, b.up, b.down + b.up); });
+  var step = maxY <= 3 ? 1 : maxY <= 6 ? 2 : Math.ceil(maxY / 3);
+  var top = Math.ceil((maxY * 1.15) / step) * step;
+  function X(i) { return padL + (bs.length === 1 ? iw / 2 : (i / (bs.length - 1)) * iw); }
+  function Y(v) { return padT + ih - (v / top) * ih; }
+  var grid = '', ticksTxt = '';
+  for (var v = 0; v <= top; v += step) {
+    var y = Y(v);
+    grid += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="var(--line)" stroke-width="1"/>';
+    ticksTxt += '<text x="' + (padL - 5) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="var(--ink-3)">' + v + '</text>';
+  }
+  // разреженные подписи по X
+  var xlabels = '';
+  var every = Math.max(1, Math.ceil(bs.length / 4));
+  for (var i = 0; i < bs.length; i += every) {
+    xlabels += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="9.5" fill="var(--ink-3)">' + fmtDate(bs[i].ts) + '</text>';
+  }
+  var series = '';
+  if (mode === 'line') {
+    ['down', 'up'].forEach(function (key, si) {
+      var color = key === 'down' ? 'var(--down)' : 'var(--up)';
+      var d = '', area = '';
+      bs.forEach(function (b, i) {
+        var x = X(i).toFixed(1), y = Y(b[key]).toFixed(1);
+        d += (i ? ' L ' : 'M ') + x + ' ' + y;
+      });
+      area = d + ' L ' + X(bs.length - 1).toFixed(1) + ' ' + (padT + ih) + ' L ' + X(0).toFixed(1) + ' ' + (padT + ih) + ' Z';
+      series += '<path d="' + area + '" fill="' + (key === 'down' ? 'var(--down-wash)' : 'var(--up-wash)') + '"/>';
+      series += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      // конечная точка с поверхностным кольцом 2px
+      var lx = X(bs.length - 1), ly = Y(bs[bs.length - 1][key]);
+      series += '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="4.5" fill="' + color + '" stroke="var(--surface)" stroke-width="2"/>';
+    });
+  } else {
+    // стек: «ослабляющие» снизу (квадрат у базовой линии), «усиливающие» сверху со скруглением 4px
+    // на «конце данных»; между сегментами — 2px зазор цветом поверхности
+    var band = iw / bs.length, bw = Math.max(6, Math.min(20, band * 0.62));
+    bs.forEach(function (b, i) {
+      var x = padL + (i + 0.5) * band - bw / 2;
+      var y0 = padT + ih;
+      if (b.down > 0) {
+        var hO = y0 - Y(b.down) - (b.up > 0 ? 1 : 0);
+        if (hO > 0.5) {
+          series += '<rect x="' + x.toFixed(1) + '" y="' + (y0 - hO).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hO.toFixed(1) + '" fill="var(--down)"/>';
+        }
+      }
+      if (b.up > 0) {
+        var base = b.down > 0 ? Y(b.down) - 1 : y0;
+        var yTop = Y(b.down + b.up);
+        var hh = base - yTop;
+        if (hh > 0.5) {
+          var rr = Math.min(4, hh / 2, bw / 2);
+          series += '<path d="M ' + x.toFixed(1) + ' ' + base.toFixed(1) +
+            ' L ' + x.toFixed(1) + ' ' + (yTop + rr).toFixed(1) +
+            ' Q ' + x.toFixed(1) + ' ' + yTop.toFixed(1) + ' ' + (x + rr).toFixed(1) + ' ' + yTop.toFixed(1) +
+            ' L ' + (x + bw - rr).toFixed(1) + ' ' + yTop.toFixed(1) +
+            ' Q ' + (x + bw).toFixed(1) + ' ' + yTop.toFixed(1) + ' ' + (x + bw).toFixed(1) + ' ' + (yTop + rr).toFixed(1) +
+            ' L ' + (x + bw).toFixed(1) + ' ' + base.toFixed(1) + ' Z" fill="var(--up)"/>';
+        }
+      }
+    });
+  }
+  return '<svg id="dynChart" viewBox="0 0 ' + W + ' ' + H + '" data-mode="' + mode + '" data-n="' + bs.length + '">' +
+    grid + ticksTxt + xlabels + series +
+    '<line x1="' + padL + '" y1="' + (padT + ih) + '" x2="' + (W - padR) + '" y2="' + (padT + ih) + '" stroke="var(--line-2)" stroke-width="1"/>' +
+    '</svg>';
+}
+
+/* тап-подсказка по графику */
+function bindChartTip(section, bs, weekly) {
+  var box = section.querySelector('.chart-box'); if (!box) return;
+  var svg = box.querySelector('svg'), tip = box.querySelector('.chart-tip');
+  var W = 340, padL = 24, padR = 12;
+  function onPoint(ev) {
+    var rect = svg.getBoundingClientRect();
+    var px = ((ev.clientX - rect.left) / rect.width) * W;
+    var iw = W - padL - padR;
+    var idx = Math.round(((px - padL) / iw) * (bs.length - 1));
+    idx = Math.max(0, Math.min(bs.length - 1, idx));
+    var b = bs[idx];
+    tip.innerHTML = '<b>' + fmtDateFull(b.ts) + (weekly ? ' · неделя' : '') + '</b><br>Ослабляющие: ' + b.down + ' · Усиливающие: ' + b.up;
+    var xPct = ((padL + (bs.length === 1 ? iw / 2 : (idx / (bs.length - 1)) * iw)) / W) * 100;
+    tip.style.left = xPct + '%';
+    tip.style.top = '30%';
+    tip.style.opacity = 1;
+  }
+  svg.addEventListener('pointerdown', onPoint);
+  svg.addEventListener('pointermove', function (ev) { if (ev.pressure > 0 || ev.pointerType === 'mouse') onPoint(ev); });
+  svg.addEventListener('pointerleave', function () { tip.style.opacity = 0; });
+}
+
+/* =====================================================================
+   ЭКРАН: ОНБОРДИНГ
+   ===================================================================== */
+function buildOnboarding() {
+  var s = document.createElement('section');
+  s.className = 'screen active ob';
+  var step = state.obStep || 0;
+  var steps = 4;
+  var dots = '';
+  for (var i = 0; i < steps; i++) dots += '<i class="' + (i === step ? 'on' : '') + '"></i>';
+
+  function scenarioCardsHTML() {
+    return SCENARIO_CATALOG.map(function (sc) {
+      var sel = state.scenarios.indexOf(sc.id) >= 0;
+      return '<div class="sc-card ' + (sel ? 'sel' : '') + '" data-sc="' + sc.id + '">' +
+        '<div class="sc-h">' + sc.icon + ' ' + esc(sc.name) + (sel ? '<span class="sc-check">✓</span>' : '') + '</div>' +
+        '<div class="sc-d">' + esc(sc.desc) + '</div>' +
+        '<div class="sc-m"><b class="down">⬇ ослабляющие:</b> ' + esc(sc.down) + '<br><b class="up">⬆ усиливающие:</b> ' + esc(sc.up) + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  var bodies = [
+    /* 0 — приветствие */
+    '<div class="ob-hero">🌿</div>' +
+    '<div class="ob-title">Дневник<br>состояний</div>' +
+    '<p class="ob-text">Помогаю отслеживать проявления жизненных сценариев и вести вас к вашим целям. Никакой регистрации — просто начните.</p>',
+    /* 1 — профиль: имя и возраст */
+    '<div class="ob-title">Профиль</div>' +
+    '<div class="field"><label>Как вас зовут?</label><input class="input" id="obName" placeholder="Имя" value="' + esc(state.user.name) + '"></div>' +
+    '<div class="field"><label>Возраст</label><input class="input" id="obAge" type="number" min="7" max="110" placeholder="например: 38" value="' + esc(state.user.age) + '"></div>' +
+    '<p class="ob-text" style="margin-top:8px">Возраст поможет ИИ-агенту учитывать ваш контекст в разборах и рекомендациях.</p>',
+    /* 2 — сценарии из каталога */
+    '<div class="ob-title">Ваши сценарии</div>' +
+    '<p class="ob-text" style="margin-bottom:12px">Выберите знакомые сценарии — их проявления будут подсказками при записи состояний.</p>' +
+    '<div id="obScList">' + scenarioCardsHTML() + '</div>' +
+    '<button class="btn ghost sm" id="obScTest">🧭 Пройти тест на определение сценария</button>' +
+    '<p class="note" style="margin-top:9px">Каталог демонстрационный — после загрузки ваших материалов по сценариям он пополнится, и заработает тест.</p>',
+    /* 3 — эмоции */
+    '<div class="ob-title">Какие состояния отслеживать?</div>' +
+    '<p class="ob-text" style="margin-bottom:14px">Выберите базовые — потом можно изменить в настройках.</p>' +
+    '<div class="emo-grid" id="obEmoGrid">' + EMOTIONS_ALL.map(function (e) {
+      return '<button class="emo-chip ' + (state.emotions.indexOf(e.n) >= 0 ? 'sel' : '') + '" data-emo="' + e.n + '"><span class="ei">' + e.i + '</span>' + e.n + '</button>';
+    }).join('') + '</div>'
+  ];
+  var btnLabel = step === 0 ? 'Начать' : step === 3 ? 'Готово' : 'Дальше';
+  s.innerHTML =
+    '<div class="ob-dots">' + dots + '</div>' +
+    '<div class="ob-body stagger">' + bodies[step] + '</div>' +
+    '<button class="btn" id="obNext">' + btnLabel + '</button>' +
+    (step > 0 ? '<button class="btn ghost sm" id="obBack" style="margin-top:9px">Назад</button>' : '');
+
+  s.querySelectorAll('.sc-card').forEach(function (c) {
+    c.addEventListener('click', function () {
+      var id = c.getAttribute('data-sc');
+      var ix = state.scenarios.indexOf(id);
+      if (ix >= 0) state.scenarios.splice(ix, 1); else state.scenarios.push(id);
+      var chk = c.querySelector('.sc-check'); if (chk) chk.remove();
+      c.classList.toggle('sel');
+      if (c.classList.contains('sel')) {
+        var h = document.createElement('span'); h.className = 'sc-check'; h.textContent = '✓';
+        c.querySelector('.sc-h').appendChild(h);
+      }
+      persist();
+    });
+  });
+  var testBtn = s.querySelector('#obScTest');
+  if (testBtn) testBtn.addEventListener('click', function () {
+    toast('🧭 Методика теста появится после загрузки материалов по сценариям');
+  });
+  s.querySelectorAll('#obEmoGrid .emo-chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      var n = c.getAttribute('data-emo');
+      var ix = state.emotions.indexOf(n);
+      if (ix >= 0) { if (state.emotions.length > 1) state.emotions.splice(ix, 1); else toast('Нужен хотя бы один вариант'); }
+      else state.emotions.push(n);
+      c.classList.toggle('sel');
+      persist();
+    });
+  });
+  var back = s.querySelector('#obBack');
+  if (back) back.addEventListener('click', function () { state.obStep = step - 1; persist(); go('onboarding'); });
+  s.querySelector('#obNext').addEventListener('click', function () {
+    if (step === 1) {
+      state.user.name = (s.querySelector('#obName').value || '').trim();
+      state.user.age = String(s.querySelector('#obAge').value || '').trim();
+    }
+    if (step < 3) { state.obStep = step + 1; persist(); go('onboarding'); }
+    else {
+      state.onboarded = true; state.obStep = 0;
+      if (!state.entries.length) { state.entries = seedEntries(); state.checkups = seedCheckups(); }
+      persist(); go('home');
+      toast('Демо-данные загружены — можно всё посмотреть');
+    }
+  });
+  return s;
+}
+
+/* =====================================================================
+   ЭКРАН: ГЛАВНАЯ
+   ===================================================================== */
+function buildHome() {
+  var s = document.createElement('section');
+  s.className = 'screen active stagger';
+  var u = state.user;
+  var st30 = calcStats(entriesInDays(30));
+  var sf = sufficiency(st30.total);
+  var str = streak();
+  var last = state.entries.slice(-3).reverse();
+  var mini = gaugeSVG(st30.pUp, st30.total, { small: true });
+  var cu = todayCheckup();
+
+  var todayChip = str > 0
+    ? '<span class="chip good">🔥 ' + str + ' ' + plural(str, 'день', 'дня', 'дней') + ' подряд</span>'
+    : '<span class="chip">Сделайте первую запись сегодня</span>';
+
+  s.innerHTML =
+    '<div class="top"><div></div><span class="badge">Прототип</span></div>' +
+    '<div class="aura"><div class="greet">' + greeting() + (u.name ? ',<br>' + esc(u.name) : '') + '</div>' +
+    '<p class="sub" style="margin-top:7px">' + fmtDate(Date.now()) + ' · баланс проявлений за 30 дней</p></div>' +
+    '<div class="chips-row">' + todayChip + '<span class="chip">📚 ' + st30.total + ' ' + plural(st30.total, 'запись', 'записи', 'записей') + '</span>' + (cu ? '' : '<span class="chip warn">🩺 чекап не пройден</span>') + '</div>' +
+    '<div class="card mini-gauge-card">' +
+    '<div class="mini-gauge-wrap">' + mini + '</div>' +
+    '<div class="mini-gauge-info">' +
+    '<div class="kpi"><span class="v">' + (st30.pUp == null ? '—' : st30.pUp + '%') + '</span><span class="l">доля усиливающих проявлений</span></div>' +
+    '<div class="kpi"><span class="v" style="font-size:16px">' + (st30.pDown == null ? '—' : st30.pDown + '%') + '</span><span class="l">ослабляющие проявления</span></div>' +
+    '</div></div>' +
+    '<button class="btn" data-go="entry" style="margin-bottom:14px">⚡ Записать состояние</button>' +
+    '<div class="card checkup-card" data-go="checkup" style="margin-bottom:14px"><span class="cc-ico">🩺</span><div><div class="cc-t">Ежедневный чекап</div>' +
+    '<div class="cc-s">' + (cu
+      ? '<span class="mono">💪 ' + cu.physical + ' · 💗 ' + cu.emotional + ' · 🧠 ' + cu.mental + '</span> · сегодня'
+      : 'оцените физическое, эмоциональное и ментальное — 1 минута') + '</div></div>' +
+    '<span class="cc-arrow">›</span></div>' +
+    '<div class="nav-cards">' +
+    '<button class="nav-card" data-go="analytics"><span class="ni">📈</span>Аналитика</button>' +
+    '<button class="nav-card" data-go="analysis"><span class="ni">🧠</span>Разбор ИИ</button>' +
+    '<button class="nav-card" data-go="reco"><span class="ni">💡</span>Советы</button>' +
+    '</div>' +
+    '<div class="card"><div class="card-title" style="margin-bottom:6px">Последние записи</div>' +
+    (last.length ? last.map(function (e) {
+      var em = EMO_BY_NAME[e.emotion] || { i: '·' };
+      var sc = e.scenario === 'down' ? 'down' : e.scenario === 'up' ? 'up' : 'mixed';
+      var scName = e.scenario === 'down' ? 'ослабляющее' : e.scenario === 'up' ? 'усиливающее' : 'смешанное';
+      return '<div class="entry-item"><span class="entry-ei">' + em.i + '</span><div><div class="entry-tx">' + esc(e.event) + '<span class="sc-tag ' + sc + '">' + scName + '</span></div><div class="entry-mt">' + fmtDate(e.ts) + ', ' + fmtTime(e.ts) + ' · ' + esc(e.emotion) + ' · ' + e.intensity + '/10</div></div></div>';
+    }).join('') : '<p class="sub" style="padding:10px 0">Пока пусто — сделайте первую запись.</p>') +
+    '</div>' +
+    '<p class="note" style="text-align:center">Экран «Аналитика» считает эти же данные · «Разбор» и «Советы» — имитация ИИ-агента на ваших цифрах</p>';
+
+  s.querySelectorAll('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { go(b.getAttribute('data-go')); });
+  });
+  return s;
+}
+
+/* =====================================================================
+   ЭКРАН: ЗАПИСЬ СОСТОЯНИЯ
+   ===================================================================== */
+var entryDraft = { event: '', emotion: null, intensity: null, scenario: null, comment: '' };
+function buildEntry() {
+  var s = document.createElement('section');
+  s.className = 'screen active entry-fit';
+  entryDraft = { event: '', emotion: null, intensity: null, scenario: null, comment: '' };
+  s.innerHTML =
+    '<div class="screen-h"><button class="backbtn" data-go="home">‹</button>Новая запись</div>' +
+    '<div class="q" id="q1"><div class="q-head"><span class="q-num">1</span><span class="q-title">Что произошло?</span></div>' +
+    '<div class="mic-field"><textarea class="input" id="fEvent" placeholder="Опишите событие своими словами…"></textarea>' +
+    '<button type="button" class="mic-in" id="micBtn" aria-label="Голосом" title="Голосом">' + micIconSVG() + '</button></div>' +
+    '<div class="q-err">Заполните поле «Что произошло?»</div></div>' +
+    '<div class="q" id="q2"><div class="q-head"><span class="q-num">2</span><span class="q-title">Какая эмоция?</span></div>' +
+    '<div class="emo-wrap">' +
+    '<div class="emo-scroll" id="fEmo">' + state.emotions.map(function (n) {
+      var e = EMO_BY_NAME[n]; return '<button type="button" class="emo-pill" data-emo="' + esc(n) + '"><span class="ei">' + (e ? e.i : '·') + '</span>' + esc(n) + '</button>';
+    }).join('') + '</div>' +
+    '<button type="button" class="emo-arrow l dim" id="emoL" aria-label="Эмоции влево">‹</button>' +
+    '<button type="button" class="emo-arrow r" id="emoR" aria-label="Эмоции вправо">›</button>' +
+    '</div><div class="q-err">Выберите эмоцию</div></div>' +
+    '<div class="q" id="q3"><div class="q-head"><span class="q-num">3</span><span class="q-title">Насколько сильно?</span></div>' +
+    '<div class="scale-row" id="fIntScale">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (v) {
+      return '<button type="button" class="scale-btn" data-v="' + v + '">' + v + '</button>';
+    }).join('') + '</div>' +
+    '<div class="scale-labels"><span>1 — едва заметно</span><span>10 — очень сильно</span></div>' +
+    '<div class="q-err">Отметьте интенсивность</div></div>' +
+    '<div class="q" id="q4"><div class="q-head"><span class="q-num">4</span><span class="q-title">Это похоже на…</span></div>' +
+    '<div class="seg" id="fScen">' +
+    '<button data-sc="down"><span class="si">⬇</span>Ослабляющее</button>' +
+    '<button data-sc="up"><span class="si">⬆</span>Усиливающее</button>' +
+    '<button data-sc="mixed"><span class="si">🌀</span>Смешанное</button>' +
+    '</div><div class="q-err">Отметьте проявление</div></div>' +
+    '<div class="q" id="q5"><div class="q-head"><span class="q-num">5</span><span class="q-title">Комментарий</span><span style="font-size:11.5px;color:var(--ink-3)">необязательно</span></div>' +
+    '<div class="mic-field"><textarea class="input" id="fComment" style="min-height:84px" placeholder="Что ещё важно?"></textarea>' +
+    '<button type="button" class="mic-in" id="micBtn2" aria-label="Голосом" title="Голосом">' + micIconSVG() + '</button></div></div>' +
+    '<button class="btn" id="saveBtn" style="margin-top:4px">Сохранить</button>' +
+    '<p class="note" style="margin-top:10px;text-align:center">Проверяется только заполненность полей — анализ не выполняется</p>';
+
+  s.querySelector('.backbtn').addEventListener('click', function () { go('home'); });
+  var micHandler = function () {
+    toast('🎤 Имитация: голосовой ввод будет подключён через Web Speech API');
+  };
+  s.querySelector('#micBtn').addEventListener('click', micHandler);
+  s.querySelector('#micBtn2').addEventListener('click', micHandler);
+  var emoRow = s.querySelector('#fEmo');
+  var emoL = s.querySelector('#emoL'), emoR = s.querySelector('#emoR');
+  function updEmoArrows() {
+    emoL.classList.toggle('dim', emoRow.scrollLeft <= 2);
+    emoR.classList.toggle('dim', emoRow.scrollLeft >= emoRow.scrollWidth - emoRow.clientWidth - 2);
+  }
+  emoRow.addEventListener('scroll', updEmoArrows);
+  emoL.addEventListener('click', function () { emoRow.scrollBy({ left: -emoRow.clientWidth * 0.8, behavior: 'smooth' }); });
+  emoR.addEventListener('click', function () { emoRow.scrollBy({ left: emoRow.clientWidth * 0.8, behavior: 'smooth' }); });
+  updEmoArrows();
+  s.querySelectorAll('#fEmo .emo-pill').forEach(function (c) {
+    c.addEventListener('click', function () {
+      s.querySelectorAll('#fEmo .emo-pill').forEach(function (x) { x.classList.remove('sel'); });
+      c.classList.add('sel');
+      entryDraft.emotion = c.getAttribute('data-emo');
+      document.getElementById('q2').classList.remove('error');
+    });
+  });
+  s.querySelectorAll('#fIntScale .scale-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      s.querySelectorAll('#fIntScale .scale-btn').forEach(function (x) { x.classList.remove('sel-accent'); });
+      b.classList.add('sel-accent');
+      entryDraft.intensity = +b.getAttribute('data-v');
+      document.getElementById('q3').classList.remove('error');
+    });
+  });
+  s.querySelectorAll('#fScen button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      s.querySelectorAll('#fScen button').forEach(function (x) { x.classList.remove('sel-down', 'sel-up'); });
+      var sc = b.getAttribute('data-sc');
+      b.classList.add(sc === 'up' ? 'sel-up' : 'sel-down');
+      entryDraft.scenario = sc;
+      document.getElementById('q4').classList.remove('error');
+    });
+  });
+  s.querySelector('#saveBtn').addEventListener('click', function () {
+    entryDraft.event = s.querySelector('#fEvent').value.trim();
+    entryDraft.comment = s.querySelector('#fComment').value.trim();
+    var ok = true;
+    function err(id, bad) { var q = s.querySelector(id); q.classList.toggle('error', bad); if (bad) ok = false; }
+    err('#q1', entryDraft.event.length === 0);
+    err('#q2', !entryDraft.emotion);
+    err('#q3', entryDraft.intensity == null);
+    err('#q4', !entryDraft.scenario);
+    if (!ok) { toast('Заполните подсвеченные поля'); return; }
+    state.entries.push({
+      id: 'u' + Date.now(), ts: Date.now(),
+      event: entryDraft.event, emotion: entryDraft.emotion,
+      intensity: entryDraft.intensity, scenario: entryDraft.scenario, comment: entryDraft.comment
+    });
+    persist();
+    var ov = document.getElementById('savedOv');
+    ov.classList.add('show');
+    setTimeout(function () { ov.classList.remove('show'); go('home'); }, 1800);
+  });
+  return s;
+}
+
+/* =====================================================================
+   ЭКРАН: АНАЛИТИКА
+   ===================================================================== */
+function buildAnalytics() {
+  var s = document.createElement('section');
+  s.className = 'screen active stagger';
+  if (!state.period) state.period = 30;
+  var P = state.period;
+  var list = entriesInDays(P);
+  var st = calcStats(list);
+  var sf = sufficiency(st.total);
+  var weekly = P > 31;
+  var bs = buckets(P);
+  var gauge = gaugeSVG(st.pUp, st.total, {});
+  var chart = chartSVG(bs, state.chartMode || 'line', weekly);
+  var periodName = { 7: 'Неделя', 30: 'Месяц', 90: 'Квартал', 365: 'Год' }[P];
+
+  // чекапы за период
+  var cus = state.checkups.filter(function (c) { return c.ts >= Date.now() - P * 86400000; });
+  function cuAvg(k) {
+    if (!cus.length) return null;
+    var sum = 0; cus.forEach(function (c) { sum += c[k]; });
+    return +(sum / cus.length).toFixed(1);
+  }
+  function cuBar(k) {
+    var a = cuAvg(k);
+    if (a == null) return '';
+    var z = checkupZone(Math.round(a));
+    var color = z.z === 0 ? 'var(--down)' : z.z === 1 ? 'var(--warn)' : 'var(--good)';
+    return '<span class="emo-bar"><i style="width:' + (a * 10) + '%;background:' + color + '"></i></span><span class="ec">' + a + '</span>';
+  }
+  var cuCard = '<div class="card"><div class="card-title" style="margin-bottom:8px">Самооценка · ежедневный чекап</div>' +
+    (cus.length
+      ? '<div class="emo-row"><span class="ei">💪</span><span class="en">Физическое</span>' + cuBar('physical') + '</div>' +
+        '<div class="emo-row"><span class="ei">💗</span><span class="en">Эмоциональное</span>' + cuBar('emotional') + '</div>' +
+        '<div class="emo-row"><span class="ei">🧠</span><span class="en">Ментальное</span>' + cuBar('mental') + '</div>' +
+        '<p class="note" style="margin-top:6px">' + cus.length + ' ' + plural(cus.length, 'чекап', 'чекапа', 'чекапов') + ' за период · шкала 1–10</p>'
+      : '<p class="sub" style="padding:4px 0 2px">Чекапов пока нет — пройдите первый на главной странице.</p>') +
+    '</div>';
+
+  // топ-6 эмоций
+  var emoArr = Object.keys(st.emoCount).map(function (k) { return { n: k, c: st.emoCount[k] }; })
+    .sort(function (a, b) { return b.c - a.c; }).slice(0, 6);
+  var maxC = emoArr.length ? emoArr[0].c : 1;
+
+  s.innerHTML =
+    '<div class="screen-h">Аналитика</div>' +
+    '<div class="period-seg" id="periodSeg">' + [7, 30, 90, 365].map(function (d) {
+      return '<button data-p="' + d + '" class="' + (d === P ? 'on' : '') + '">' + { 7: 'Неделя', 30: 'Месяц', 90: 'Квартал', 365: 'Год' }[d] + '</button>';
+    }).join('') + '</div>' +
+    '<div class="card"><div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">' +
+    '<div><div class="hero-num">' + st.total + '</div><div class="hero-sub">' + plural(st.total, 'запись', 'записи', 'записей') + ' за ' + periodName.toLowerCase() + ' · ' + st.activeDays + ' ' + plural(st.activeDays, 'активный день', 'активных дня', 'активных дней') + '</div></div>' +
+    '<span class="suff ' + sf.cls + '"><span class="dot"></span>' + sf.label + '</span></div>' +
+    '<div class="suff-track"><div class="suff-fill" style="width:0"></div></div>' +
+    '<p class="note" style="margin-top:7px">Порог достаточности — 30 записей</p></div>' +
+    '<div class="card"><div class="card-title" style="margin-bottom:2px">Баланс проявлений</div>' +
+    '<div class="gauge-wrap">' + gauge +
+    '<div class="gauge-center"><div class="gv">' + (st.pUp == null ? '—' : st.pUp + '%') + '</div><div class="gl">в пользу усиливающих проявлений</div></div>' +
+    '</div></div>' +
+    '<div class="duo" style="margin-bottom:14px">' +
+    '<div class="stat-tile"><div class="st-l"><span style="width:10px;height:10px;border-radius:3px;background:var(--down);display:inline-block"></span>Ослабляющие</div>' +
+    '<div class="st-v">' + st.down + ' <small>' + (st.pDown == null ? '' : '/ ' + st.pDown + '%') + '</small></div><div class="st-p">ослабляющих проявлений</div>' +
+    '<div class="meter"><i style="width:' + (st.pDown || 0) + '%;background:var(--down)"></i></div></div>' +
+    '<div class="stat-tile"><div class="st-l"><span style="width:10px;height:10px;border-radius:3px;background:var(--up);display:inline-block"></span>Усиливающие</div>' +
+    '<div class="st-v">' + st.up + ' <small>' + (st.pUp == null ? '' : '/ ' + st.pUp + '%') + '</small></div><div class="st-p">усиливающих проявлений</div>' +
+    '<div class="meter"><i style="width:' + (st.pUp || 0) + '%;background:var(--up)"></i></div></div>' +
+    '</div>' +
+    '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
+    '<div class="card-title">Динамика</div>' +
+    '<div class="period-seg" style="margin:0;width:150px" id="modeSeg">' +
+    '<button data-m="line" class="' + ((state.chartMode || 'line') === 'line' ? 'on' : '') + '">Линии</button>' +
+    '<button data-m="bar" class="' + (state.chartMode === 'bar' ? 'on' : '') + '">Столбцы</button></div></div>' +
+    '<div class="legend"><span class="key"><span class="sw" style="background:var(--down)"></span>Ослабляющие</span>' +
+    '<span class="key"><span class="sw" style="background:var(--up)"></span>Усиливающие</span>' +
+    (st.mixed ? '<span class="key"><span class="sw" style="background:var(--line-2)"></span>Смешанные: ' + st.mixed + '</span>' : '') + '</div>' +
+    '<div class="chart-box">' + chart + '<div class="chart-tip"></div></div>' +
+    '<p class="note" style="margin-top:6px">Коснитесь графика, чтобы увидеть значения' + (weekly ? ' · шаг — неделя' : '') + '</p></div>' +
+    cuCard +
+    '<div class="card"><div class="card-title" style="margin-bottom:8px">Частота эмоций</div>' +
+    (emoArr.length ? emoArr.map(function (e) {
+      var em = EMO_BY_NAME[e.n] || { i: '·' };
+      return '<div class="emo-row"><span class="ei">' + em.i + '</span><span class="en">' + esc(e.n) + '</span>' +
+        '<span class="emo-bar"><i style="width:' + Math.round(100 * e.c / maxC) + '%"></i></span><span class="ec">' + e.c + '</span></div>';
+    }).join('') : '<p class="sub">Нет данных за период</p>') + '</div>' +
+    '<div class="duo" style="margin-bottom:14px">' +
+    '<div class="stat-tile"><div class="st-l">Самая частая</div><div class="st-v" style="font-size:17px">' + (st.topEmo ? ((EMO_BY_NAME[st.topEmo] || {}).i || '') + ' ' + esc(st.topEmo) : '—') + '</div></div>' +
+    '<div class="stat-tile"><div class="st-l">Ср. интенсивность</div><div class="st-v">' + (st.avgInt == null ? '—' : st.avgInt + '<small> /10</small>') + '</div></div>' +
+    '</div>' +
+    '<button class="btn" data-go="test">▶ Запустить тест</button>' +
+    '<button class="btn soft" data-go="analysis">🧠 Разбор с ИИ</button>' +
+    '<button class="btn ghost" data-go="reco">💡 Рекомендации</button>';
+
+  s.querySelectorAll('#periodSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { state.period = +b.getAttribute('data-p'); persist(); go('analytics'); });
+  });
+  s.querySelectorAll('#modeSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { state.chartMode = b.getAttribute('data-m'); persist(); go('analytics'); });
+  });
+  s.querySelectorAll('[data-go]').forEach(function (b) {
+    b.addEventListener('click', function () { go(b.getAttribute('data-go')); });
+  });
+  bindChartTip(s, bs, weekly);
+  return s;
+}
+
+/* =====================================================================
+   ГЕНЕРАТОРЫ «ИИ» (шаблоны на реальных цифрах)
+   ===================================================================== */
+function topEmoOf(list, sc, n) {
+  var m = {};
+  list.forEach(function (e) { if (e.scenario === sc) m[e.emotion] = (m[e.emotion] || 0) + 1; });
+  return Object.keys(m).sort(function (a, b) { return m[b] - m[a]; }).slice(0, n || 3)
+    .map(function (k) { return { n: k, c: m[k] }; });
+}
+function emoList(arr) {
+  return arr.length ? arr.map(function (x) { return esc(x.n) + ' (' + x.c + ')'; }).join(', ') : 'недостаточно данных';
+}
+function periodLabel() {
+  return { 7: 'последние 7 дней', 30: 'последние 30 дней', 90: 'последние 90 дней', 365: 'последний год' }[state.period || 30];
+}
+
+/* цели пользователя: короткая сводка для ИИ-блоков */
+function goalsSummary() {
+  var g = state.goals || {};
+  var parts = [];
+  if (g.text && g.text.trim()) parts.push(g.text.trim());
+  (g.files || []).forEach(function (f) { parts.push('файл: ' + f.name); });
+  return parts.length ? parts : null;
+}
+
+function buildTestReport() {
+  var P = state.period || 30;
+  var list = entriesInDays(P);
+  var st = calcStats(list);
+  var eo = topEmoOf(list, 'down'), en = topEmoOf(list, 'up');
+  var sDW = shareDownWeekday(list), sUW = shareUpWeekend(list);
+  var tr = trendPUp(P);
+  var html = '<div class="ai-msg">' +
+    '<p><b>📊 Результаты теста · ' + periodLabel() + '</b></p>' +
+    '<p><b>⬇ Ослабляющие проявления:</b> ' + st.down + ' ' + plural(st.down, 'запись', 'записи', 'записей') + ' (' + (st.pDown || 0) + '%). Основные эмоции: ' + emoList(eo) + '.' +
+    (sDW != null ? ' Паттерн: ' + sDW + '% этих записей приходится на будние дни.' : '') + '</p>' +
+    '<p><b>⬆ Усиливающие проявления:</b> ' + st.up + ' ' + plural(st.up, 'запись', 'записи', 'записей') + ' (' + (st.pUp || 0) + '%). Основные эмоции: ' + emoList(en) + '.' +
+    (sUW != null ? ' Чаще возникают в выходные (' + sUW + '%).' : '') + '</p>' +
+    (tr ? '<p><b>📈 Вывод:</b> доля усиливающих проявлений ' + (tr.now > tr.was ? 'выросла' : (tr.now < tr.was ? 'снизилась' : 'не изменилась')) + ' — с ' + tr.was + '% в первой половине периода до ' + tr.now + '% во второй.</p>' : '') +
+    '</div>' +
+    '<div class="ai-sec"><h4>Что усилить</h4><ul>' +
+    (en.length ? '<li>Опирайтесь на то, что уже работает: ' + emoList(en.slice(0, 2)) + ' — ваши опоры.</li>' : '') +
+    (sDW != null && sDW >= 55 ? '<li>Ослабляющие проявления активнее в будни — перенесите одну усиливающую практику (прогулку, звонок близкому) на рабочий день.</li>' : '') +
+    (st.avgInt ? '<li>Средняя интенсивность состояний — ' + st.avgInt + '/10: ' + (st.avgInt >= 7 ? 'важно снизить нагрузку и добавить восстановление.' : 'нагрузка переносима — можно постепенно усложнять практики.') + '</li>' : '') +
+    '<li>Зафиксируйте 1–2 «микроритуала» входа в усиливающее состояние и отмечайте их в дневнике.</li>' +
+    '</ul></div>';
+  return html;
+}
+
+function buildAnalysisReport() {
+  var P = state.period || 30;
+  var list = entriesInDays(P);
+  var st = calcStats(list);
+  var words = topWords(list, 4);
+  var tr = trendPUp(P);
+  var eo = topEmoOf(list, 'down', 1)[0], en = topEmoOf(list, 'up', 1)[0];
+  var gs = goalsSummary();
+  var ageCtx = state.user.age ? ' В вашем возрасте (' + esc(state.user.age) + ') ' : ' ';
+  var html = '<div class="ai-msg">' +
+    '<p><b>Ключевые темы периода:</b> ' + (words.length ? words.map(function (w) { return '«' + w.w + '» (' + w.n + ')'; }).join(', ') : 'текста пока мало — пишите подробнее, и темы появятся') + '.</p>' +
+    (tr ? '<p><b>Динамика:</b> доля усиливающих проявлений изменилась с ' + tr.was + '% до ' + tr.now + '%. ' +
+      (tr.now > tr.was ? 'Движение в сторону усиления.' : tr.now < tr.was ? 'Сейчас откат — это нормальная часть изменения.' : 'Устойчивое плато.') + '</p>' : '') +
+    (eo && en ? '<p><b>Связка событие → эмоция:</b> ослабляющие проявления чаще всего приносят «' + esc(eo.n) + '», а усиливающие — «' + esc(en.n) + '». Это два разных способа отвечать на один и тот же день.</p>' : '') +
+    '<p><b>Резюме:</b> за период вы зафиксировали ' + st.total + ' ' + plural(st.total, 'состояние', 'состояния', 'состояний') + '.' + ageCtx +
+    (st.pUp != null && st.pUp < 40 ? 'Усиливающие проявления пока требуют поддержки — это нормально на старте.' : 'Усиливающие проявления набирают силу — опирайтесь на работающее.') + '</p>' +
+    '</div>';
+  html += '<div class="ai-sec"><h4>🎯 Связь с вашими целями</h4>' +
+    (gs
+      ? '<p class="sub">Ваши цели: «' + esc(String(state.goals.text || gs[0]).slice(0, 160)) + (String(state.goals.text || '').length > 160 ? '…' : '') + '»</p>' +
+        '<ul style="padding-left:19px;font-size:13.5px;line-height:1.55;color:var(--ink-2);margin-top:6px">' +
+        '<li>Экстраполяция: при текущей динамике (' + (tr ? tr.was + '% → ' + tr.now + '%' : 'мало данных') + ') усиливающие проявления — главное топливо движения к целям.</li>' +
+        '<li>Ищите в записях проявления, которые приближают вас к целям, и планируйте их на неделю заранее.</li></ul>'
+      : '<p class="sub">Цели не заданы — добавьте их в настройках (текстом, голосом или файлом), и разборы будут вестись в контексте ваших целей.</p>') +
+    '</div>';
+  if (words.length) html += '<div class="ai-sec"><h4>📌 Темы, которые вы чаще всего упоминаете</h4><div class="theme-chips">' +
+    words.map(function (w) { return '<span class="chip">' + esc(w.w) + ' · ' + w.n + '</span>'; }).join('') + '</div></div>';
+  html += '<div class="ai-sec"><h4>📚 На чём основан разбор</h4><p class="note">' +
+    'ваши цели и записи за ' + periodLabel() + ' · ' +
+    state.materials.map(function (m) { return esc(m.title); }).join(' · ') + '</p></div>';
+  return html;
+}
+
+function buildRecoReport() {
+  var P = state.period || 30;
+  var list = entriesInDays(P);
+  var st = calcStats(list);
+  var upList = list.filter(function (e) { return e.scenario === 'up'; });
+  var downList = list.filter(function (e) { return e.scenario === 'down'; });
+  var uw = topWords(upList, 3), dw = topWords(downList, 3);
+  var hiInt = list.filter(function (e) { return e.intensity >= 8; }).length;
+  var hasGoals = !!(state.goals && state.goals.text && state.goals.text.trim());
+  var cus = state.checkups.filter(function (c) { return c.ts >= Date.now() - P * 86400000; });
+  var cuNote = '';
+  if (cus.length) {
+    var low = cus.filter(function (c) { return c.physical <= 3 || c.emotional <= 3 || c.mental <= 3; }).length;
+    if (low) cuNote = '<li>В ' + low + ' ' + plural(low, 'чекапе', 'чекапах', 'чекапах') + ' за период была оценка 1–3 — следите за восстановлением (сон, еда, отдых).</li>';
+  }
+  return '<div class="reco-block reco-green"><h4>🟢 УСИЛИТЬ</h4><ul>' +
+    (uw.length ? '<li>Контексты, в которых рождаются усиливающие проявления: ' + uw.map(function (w) { return esc(w.w); }).join(', ') + ' — планируйте их на неделю заранее.</li>' : '<li>Записывайте больше деталей в момент хорошего состояния — так ИИ найдёт ваши опоры.</li>') +
+    (hasGoals ? '<li>Связывайте практики с целями: после каждого шага к цели отмечайте, какое проявление его поддержало.</li>' : '') +
+    '<li>Закрепляйте микроритуалы: 10–15 минут практики в день достаточно, важна регулярность.</li>' +
+    '<li>Отмечайте в дневнике каждый эпизод усиливающего проявления — фиксация усиливает паттерн.</li></ul></div>' +
+    '<div class="reco-block reco-amber"><h4>🟡 ОБРАТИТЬ ВНИМАНИЕ</h4><ul>' +
+    (hiInt ? '<li>Состояний с интенсивностью 8–10 за период: ' + hiInt + '. Если они частые — снизьте общую нагрузку.</li>' : '<li>Острых состояний почти нет — следите, чтобы нагрузка не копилась незаметно.</li>') +
+    (st.avgInt ? '<li>Средняя интенсивность ' + st.avgInt + '/10 — ориентир для самонаблюдения.</li>' : '') +
+    cuNote +
+    '<li>Недосып и поздний скроллинг часто усиливают ослабляющие проявления — проверьте это по своим записям.</li></ul></div>' +
+    '<div class="reco-block reco-red"><h4>🔴 ОСЛАБИТЬ / ИЗБЕГАТЬ</h4><ul>' +
+    (dw.length ? '<li>Триггерные контексты ослабляющих проявлений: ' + dw.map(function (w) { return esc(w.w); }).join(', ') + '.</li>' : '<li>Пока не хватает данных о триггерах — записывайте события подробнее.</li>') +
+    (shareDownWeekday(list) != null && shareDownWeekday(list) >= 55 ? '<li>Будни вечером — зона риска: запланируйте на это время восстановление, а не задачи.</li>' : '') +
+    '<li>Не ругайте себя за возвраты к ослабляющему — каждый возврат это тоже данные.</li></ul></div>';
+}
+
+/* =====================================================================
+   ЭКРАНЫ: ТЕСТ / РАЗБОР / РЕКОМЕНДАЦИИ
+   ===================================================================== */
+function aiScreen(title, buildBody, delay) {
+  var s = document.createElement('section');
+  s.className = 'screen active';
+  s.innerHTML = '<div class="screen-h"><button class="backbtn">‹</button>' + title + '</div>' +
+    '<div class="loader"><div class="spin"></div><div class="lt">Анализирую ваши данные…</div><div class="typing"><i></i><i></i><i></i></div></div>' +
+    '<div id="aiBody" style="display:none"></div>';
+  s.querySelector('.backbtn').addEventListener('click', function () { go('analytics'); });
+  setTimeout(function () {
+    s.querySelector('.loader').style.display = 'none';
+    var body = s.querySelector('#aiBody');
+    body.style.display = 'block';
+    body.innerHTML = buildBody();
+    body.classList.add('stagger');
+  }, delay || 1400);
+  return s;
+}
+function buildTest() { return aiScreen('Тест сценариев', buildTestReport, 1400); }
+
+var chatLog = [];
+function buildAnalysis() {
+  var s = aiScreen('🧠 Разбор с ИИ', function () {
+    return buildAnalysisReport() +
+      '<div class="card" style="margin-top:14px"><div class="card-title" style="margin-bottom:10px">Диалог с дневником</div>' +
+      '<div class="chat-log" id="chatLog"></div>' +
+      '<div class="chat-row"><input class="input" id="chatIn" placeholder="Например: почему мне было плохо в будни?"><button class="sendbtn" id="chatSend">➤</button></div></div>';
+  }, 1200);
+  var orig = setTimeout(function () { bindChat(s); }, 1200);
+  return s;
+}
+function bindChat(s) {
+  var logEl = s.querySelector('#chatLog'); if (!logEl) { setTimeout(function () { bindChat(s); }, 200); return; }
+  chatLog = [];
+  var input = s.querySelector('#chatIn'), btn = s.querySelector('#chatSend');
+  function add(cls, text) {
+    var d = document.createElement('div');
+    d.className = 'chat-bub ' + cls;
+    d.textContent = text;
+    logEl.appendChild(d);
+    logEl.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }
+  function answer(q) {
+    var P = state.period || 30;
+    var list = entriesInDays(P);
+    var st = calcStats(list);
+    var u = state.user;
+    var ql = q.toLowerCase();
+    if (ql.indexOf('почему') >= 0 || ql.indexOf('триггер') >= 0 || ql.indexOf('плохо') >= 0) {
+      var eo = topEmoOf(list, 'down', 2);
+      var sDW = shareDownWeekday(list);
+      return 'По вашим записям ослабляющие проявления чаще всего ощущаются как ' + emoList(eo) +
+        (sDW != null ? ', и ' + sDW + '% таких записей попадает на будние дни' : '') +
+        '. Посмотрите события накануне вечером — обычно триггер там. (Это имитация ответа ИИ на ваших цифрах.)';
+    }
+    if (ql.indexOf('помога') >= 0 || ql.indexOf('усил') >= 0) {
+      var nw = topWords(list.filter(function (e) { return e.scenario === 'up'; }), 3);
+      return 'В усиливающих проявлениях вы чаще всего упоминаете: ' +
+        (nw.length ? nw.map(function (w) { return '«' + w.w + '»'; }).join(', ') : 'мало данных') +
+        '. Начните усиливать именно это.';
+    }
+    if (ql.indexOf('цель') >= 0 || ql.indexOf('цели') >= 0) {
+      var gs = goalsSummary();
+      return gs
+        ? 'Ваши цели: «' + String(state.goals.text || '').trim().slice(0, 140) + '». Усиливающие проявления — то, что двигает вас к ним; я ищу их в ваших записях. (Имитация ИИ.)'
+        : 'Цели пока не заданы — добавьте их в настройках, и я буду вести разборы в их контексте.';
+    }
+    if (ql.indexOf('прогресс') >= 0 || ql.indexOf('динамик') >= 0 || ql.indexOf('стало') >= 0) {
+      var tr = trendPUp(P);
+      return tr ? 'Доля усиливающих проявлений: было ' + tr.was + '% → стало ' + tr.now + '% при ' + st.total + ' записях за период.' : 'Пока мало данных для динамики.';
+    }
+    return 'Я опираюсь только на ваши записи, цели и загруженные материалы. За период — ' + st.total + ' записей, баланс ' + (st.pDown || 0) + '/' + (st.pUp || 0) + '. Спросите про триггеры, опоры, цели или прогресс.';
+  }
+  function send() {
+    var q = input.value.trim(); if (!q) return;
+    input.value = '';
+    add('me', q);
+    setTimeout(function () { add('bot', answer(q)); }, 700);
+  }
+  btn.addEventListener('click', send);
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
+}
+function buildReco() {
+  var s = aiScreen('💡 Рекомендации', function () {
+    return buildRecoReport() + '<p class="note" style="text-align:center">Формируется ИИ-психологом на основе ваших данных и загруженных методичек (имитация)</p>';
+  }, 1000);
+  return s;
+}
+
+/* =====================================================================
+   ЭКРАН: ЕЖЕДНЕВНЫЙ ЧЕКАП (методика «Самооценка состояний»)
+   ===================================================================== */
+var checkupDraft = { physical: null, emotional: null, mental: null, note: '' };
+function buildCheckup() {
+  var s = document.createElement('section');
+  s.className = 'screen active';
+  var existing = todayCheckup();
+  checkupDraft = existing
+    ? { physical: existing.physical, emotional: existing.emotional, mental: existing.mental, note: existing.note || '' }
+    : { physical: null, emotional: null, mental: null, note: '' };
+
+  s.innerHTML =
+    '<div class="screen-h"><button class="backbtn" id="cuBack">‹</button>Ежедневный чекап</div>' +
+    '<p class="sub" style="margin-bottom:14px">Оцените состояние за последние 24 часа: 1 — крайне плохо, 10 — отлично. Параметры независимы — усреднять не нужно.</p>' +
+    CHECKUP_PARAMS.map(function (p) {
+      return '<div class="card cu-param"><div class="cu-head"><span class="ci">' + p.icon + '</span><span class="cn">' + p.name + '</span></div>' +
+        '<div class="cu-about">' + p.about + '</div>' +
+        '<div class="scale-row" id="scale-' + p.k + '">' + p.scale.map(function (_, i) {
+          var v = i + 1;
+          return '<button class="scale-btn" data-k="' + p.k + '" data-v="' + v + '">' + v + '</button>';
+        }).join('') + '</div>' +
+        '<div class="scale-desc" id="desc-' + p.k + '"></div></div>';
+    }).join('') +
+    '<div class="card" id="cuAdvice" style="display:none"></div>' +
+    '<div class="card"><div class="field" style="margin-bottom:0"><label>Заметка (необязательно)</label>' +
+    '<textarea class="input" id="cuNote" style="min-height:64px" placeholder="Что ещё важно?">' + esc(checkupDraft.note) + '</textarea></div></div>' +
+    '<button class="btn" id="cuSave">Сохранить чекап</button>' +
+    '<p class="note" style="margin-top:10px;text-align:center">Методика «Самооценка состояний»: физическое · психо-эмоциональное · ментальное' +
+    (existing ? ' · чекап за сегодня уже есть — сохранение его обновит' : '') + '</p>';
+
+  function setVal(k, v) {
+    checkupDraft[k] = v;
+    var param = null;
+    CHECKUP_PARAMS.forEach(function (pp) { if (pp.k === k) param = pp; });
+    var z = checkupZone(v);
+    s.querySelectorAll('#scale-' + k + ' .scale-btn').forEach(function (b) {
+      b.className = 'scale-btn';
+      if (+b.getAttribute('data-v') === v) b.classList.add('sel-z' + z.z);
+    });
+    var d = s.querySelector('#desc-' + k);
+    d.innerHTML = '<span class="mono">' + v + '/10</span> · ' + esc(param.scale[v - 1]) +
+      '<br><span class="chip ' + z.cls + '" style="margin-top:6px;display:inline-flex">' + z.label + '</span>';
+    refreshAdvice();
+  }
+
+  function refreshAdvice() {
+    var box = s.querySelector('#cuAdvice');
+    if (checkupDraft.physical == null || checkupDraft.emotional == null || checkupDraft.mental == null) {
+      box.style.display = 'none'; return;
+    }
+    var cu = { physical: checkupDraft.physical, emotional: checkupDraft.emotional, mental: checkupDraft.mental };
+    var chips = CHECKUP_PARAMS.map(function (pp) {
+      var z = checkupZone(cu[pp.k]);
+      return '<span class="chip ' + z.cls + '">' + pp.icon + ' ' + cu[pp.k] + '</span>';
+    }).join('');
+    box.style.display = 'block';
+    box.innerHTML = '<div class="card-title" style="margin-bottom:9px">Интерпретация</div>' +
+      '<div class="chips-row" style="margin-bottom:9px">' + chips + '</div>' +
+      '<p class="sub">' + esc(checkupAdvice(cu)) + '</p>' +
+      '<p class="note" style="margin-top:7px">Если низкие оценки держатся долго — стоит обратиться к специалисту.</p>';
+  }
+
+  s.querySelectorAll('.scale-btn').forEach(function (b) {
+    b.addEventListener('click', function () { setVal(b.getAttribute('data-k'), +b.getAttribute('data-v')); });
+  });
+  // восстановить уже выбранные сегодня значения
+  CHECKUP_PARAMS.forEach(function (pp) {
+    if (checkupDraft[pp.k] != null) setVal(pp.k, checkupDraft[pp.k]);
+  });
+  s.querySelector('#cuBack').addEventListener('click', function () { go('home'); });
+  s.querySelector('#cuSave').addEventListener('click', function () {
+    if (checkupDraft.physical == null || checkupDraft.emotional == null || checkupDraft.mental == null) {
+      toast('Оцените все три параметра'); return;
+    }
+    var k = dayKey(Date.now());
+    state.checkups = state.checkups.filter(function (c) { return dayKey(c.ts) !== k; });
+    state.checkups.push({
+      ts: Date.now(), physical: checkupDraft.physical, emotional: checkupDraft.emotional,
+      mental: checkupDraft.mental, note: (s.querySelector('#cuNote').value || '').trim()
+    });
+    persist();
+    toast('🩺 Чекап сохранён');
+    go('home');
+  });
+  return s;
+}
+
+/* =====================================================================
+   ЭКРАН: НАСТРОЙКИ
+   ===================================================================== */
+function buildSettings() {
+  var s = document.createElement('section');
+  s.className = 'screen active stagger';
+  var u = state.user;
+
+  function scenarioCardsHTML() {
+    return SCENARIO_CATALOG.map(function (sc) {
+      var sel = state.scenarios.indexOf(sc.id) >= 0;
+      return '<div class="sc-card ' + (sel ? 'sel' : '') + '" data-sc="' + sc.id + '">' +
+        '<div class="sc-h">' + sc.icon + ' ' + esc(sc.name) + (sel ? '<span class="sc-check">✓</span>' : '') + '</div>' +
+        '<div class="sc-d">' + esc(sc.desc) + '</div>' +
+        '<div class="sc-m"><b class="down">⬇ ослабляющие:</b> ' + esc(sc.down) + '<br><b class="up">⬆ усиливающие:</b> ' + esc(sc.up) + '</div>' +
+        '</div>';
+    }).join('');
+  }
+  function goalFilesHTML() {
+    var g = state.goals || {};
+    return (g.files || []).map(function (f) {
+      return '<div class="mat-item"><span class="mi">' + (f.kind === 'pdf' ? '📄' : f.kind === 'docx' ? '📘' : '📝') + '</span>' +
+        '<span>' + esc(f.name) + (f.extracted ? ' <small style="color:var(--ink-3)">· текст прочитан</small>' : '') + '</span>' +
+        '<span class="mt">' + esc(f.kind) + '</span></div>';
+    }).join('');
+  }
+
+  s.innerHTML =
+    '<div class="screen-h">Настройки</div>' +
+    '<div class="card"><div class="card-title" style="margin-bottom:12px">Профиль</div>' +
+    '<div class="field"><label>Имя</label><input class="input" id="stName" value="' + esc(u.name) + '"></div>' +
+    '<div class="field" style="margin-bottom:0"><label>Возраст</label><input class="input" id="stAge" type="number" min="7" max="110" value="' + esc(u.age) + '"></div></div>' +
+
+    '<div class="card"><div class="card-title" style="margin-bottom:4px">Мои сценарии</div>' +
+    '<p class="note" style="margin-bottom:10px">Отмеченные сценарии дают подсказки проявлений при записи. Каталог пополнится вашими материалами.</p>' +
+    '<div id="stScList">' + scenarioCardsHTML() + '</div>' +
+    '<button class="btn ghost sm" id="stScTest">🧭 Пройти тест на определение сценария</button></div>' +
+
+    '<div class="card"><div class="card-title" style="margin-bottom:4px">🎯 Мои цели</div>' +
+    '<p class="note" style="margin-bottom:10px">ИИ-агент будет использовать цели в аналитике и разборах: вести вас к ним через усиливающие проявления и анализировать записи в контексте целей.</p>' +
+    '<textarea class="input" id="stGoals" style="min-height:96px" placeholder="Например: запустить свой проект до лета; выстроить режим сна; выступить с докладом…">' + esc((state.goals || {}).text || '') + '</textarea>' +
+    '<div class="goal-row">' +
+    '<button class="btn soft sm" id="stGoalsMic">🎤 Диктовать</button>' +
+    '<button class="btn ghost sm" id="stGoalsFile">📎 Файл (md, word, pdf)</button></div>' +
+    '<input type="file" id="stGoalsInput" accept=".md,.txt,.docx,.pdf" style="display:none">' +
+    '<div id="stGoalFiles" style="margin-top:8px">' + goalFilesHTML() + '</div>' +
+    '<p class="note" style="margin-top:9px">Позже агент обучится на ваших материалах по сценариям (с отмеченными усиливающими и ослабляющими проявлениями)</p></div>' +
+
+    '<div class="card"><div class="card-title" style="margin-bottom:8px">Отслеживаемые состояния</div>' +
+    '<div class="emo-grid" id="stEmoGrid">' + EMOTIONS_ALL.map(function (e) {
+      return '<button class="emo-chip ' + (state.emotions.indexOf(e.n) >= 0 ? 'sel' : '') + '" data-emo="' + esc(e.n) + '"><span class="ei">' + e.i + '</span>' + e.n + '</button>';
+    }).join('') + '</div></div>' +
+    '<div class="card"><div class="card-title" style="margin-bottom:4px">Оформление и напоминания</div>' +
+    '<div class="set-row"><div class="sr-l">Тёмная тема</div>' +
+    '<label class="switch"><input type="checkbox" id="stTheme" ' + (u.theme === 'dark' ? 'checked' : '') + '><span class="tr"></span><span class="th"></span></label></div>' +
+    '<div class="set-row"><div class="sr-l">Напоминать о записи<small>демо-переключатель</small></div>' +
+    '<label class="switch"><input type="checkbox" id="stNotify" ' + (u.notify ? 'checked' : '') + '><span class="tr"></span><span class="th"></span></label></div>' +
+    '<div class="set-row"><div class="sr-l">Время напоминания</div>' +
+    '<input type="time" class="input" id="stTime" style="width:110px;padding:8px 10px" value="' + esc(u.notifyTime) + '"></div></div>' +
+    '<div class="card"><div class="card-title" style="margin-bottom:8px">Материалы для ИИ</div>' +
+    state.materials.map(function (m) {
+      return '<div class="mat-item"><span class="mi">' + (m.type === 'pdf' ? '📄' : '📝') + '</span><span>' + esc(m.title) + '</span><span class="mt">' + esc(m.type) + '</span></div>';
+    }).join('') +
+    '<button class="btn ghost sm" id="stUpload" style="margin-top:12px">Загрузить ещё (.pdf, .txt)</button>' +
+    '<input type="file" id="stFile" accept=".pdf,.txt,.docx" style="display:none">' +
+    '<p class="note" style="margin-top:9px">ИИ-психолог формирует выводы на этих материалах, ваших целях и записях (RAG)</p></div>' +
+    '<div class="card"><div class="card-title" style="margin-bottom:12px">Данные</div>' +
+    '<button class="btn soft sm" id="stCsv">📤 Экспорт в CSV</button>' +
+    '<button class="btn ghost sm" id="stSeed" style="margin-top:9px">🔄 Перегенерировать демо-данные</button>' +
+    '<button class="btn danger sm" id="stReset" style="margin-top:9px">Сбросить всё и пройти онбординг</button>' +
+    '<p class="note" style="margin-top:10px">Записей: ' + state.entries.length + ' · чекапов: ' + state.checkups.length + '. Данные хранятся локально в браузере.</p></div>';
+
+  function saveUser() {
+    u.name = s.querySelector('#stName').value.trim();
+    u.age = String(s.querySelector('#stAge').value || '').trim();
+    persist();
+  }
+  ['#stName', '#stAge'].forEach(function (id) {
+    s.querySelector(id).addEventListener('change', saveUser);
+  });
+  s.querySelectorAll('.sc-card').forEach(function (c) {
+    c.addEventListener('click', function () {
+      var id = c.getAttribute('data-sc');
+      var ix = state.scenarios.indexOf(id);
+      if (ix >= 0) state.scenarios.splice(ix, 1); else state.scenarios.push(id);
+      var chk = c.querySelector('.sc-check'); if (chk) chk.remove();
+      c.classList.toggle('sel');
+      if (c.classList.contains('sel')) {
+        var h = document.createElement('span'); h.className = 'sc-check'; h.textContent = '✓';
+        c.querySelector('.sc-h').appendChild(h);
+      }
+      persist();
+    });
+  });
+  s.querySelector('#stScTest').addEventListener('click', function () {
+    toast('🧭 Методика теста появится после загрузки материалов по сценариям');
+  });
+  s.querySelector('#stGoals').addEventListener('change', function (e) {
+    state.goals.text = e.target.value; persist();
+    toast('Цели сохранены');
+  });
+  s.querySelector('#stGoalsMic').addEventListener('click', function () {
+    toast('🎤 Имитация: голосовой ввод будет подключён через Web Speech API');
+  });
+  s.querySelector('#stGoalsFile').addEventListener('click', function () { s.querySelector('#stGoalsInput').click(); });
+  s.querySelector('#stGoalsInput').addEventListener('change', function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var ext = (f.name.split('.').pop() || '').toLowerCase();
+    var kind = ext === 'pdf' ? 'pdf' : ext === 'docx' || ext === 'doc' ? 'docx' : 'txt';
+    var finish = function (extracted) {
+      state.goals.files = state.goals.files || [];
+      state.goals.files.push({ name: f.name, kind: kind, extracted: !!extracted });
+      persist(); go('settings');
+      toast('Цель-файл добавлен: ' + f.name + (extracted ? ' (текст прочитан)' : ' (текст извлечём в прод-версии)'));
+    };
+    if (kind === 'txt') {
+      var rd = new FileReader();
+      rd.onload = function () {
+        var txt = String(rd.result || '').trim();
+        if (txt) state.goals.text = (state.goals.text ? state.goals.text + '\n' : '') + txt.slice(0, 2000);
+        finish(txt ? true : false);
+      };
+      rd.onerror = function () { finish(false); };
+      rd.readAsText(f);
+    } else {
+      finish(false);   // docx/pdf: в прототипе содержимое не извлекаем
+    }
+  });
+  s.querySelectorAll('#stEmoGrid .emo-chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      var n = c.getAttribute('data-emo');
+      var ix = state.emotions.indexOf(n);
+      if (ix >= 0) { if (state.emotions.length > 1) state.emotions.splice(ix, 1); else { toast('Нужен хотя бы один вариант'); return; } }
+      else state.emotions.push(n);
+      c.classList.toggle('sel');
+      persist();
+    });
+  });
+  s.querySelector('#stTheme').addEventListener('change', function (e) {
+    u.theme = e.target.checked ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', u.theme);
+    persist();
+  });
+  s.querySelector('#stNotify').addEventListener('change', function (e) { u.notify = e.target.checked; persist(); });
+  s.querySelector('#stTime').addEventListener('change', function (e) { u.notifyTime = e.target.value; persist(); });
+  s.querySelector('#stUpload').addEventListener('click', function () { s.querySelector('#stFile').click(); });
+  s.querySelector('#stFile').addEventListener('change', function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    var ext = (f.name.split('.').pop() || '').toLowerCase();
+    state.materials.push({ title: f.name.replace(/\.[^.]+$/, ''), type: ext === 'pdf' ? 'pdf' : 'txt' });
+    persist(); go('settings'); toast('Материал добавлен: ' + f.name);
+  });
+  s.querySelector('#stCsv').addEventListener('click', function () {
+    var rows = [['Дата', 'Время', 'Событие', 'Эмоция', 'Интенсивность 0-10', 'Проявление', 'Комментарий']];
+    state.entries.forEach(function (e) {
+      rows.push([fmtDateFull(e.ts), fmtTime(e.ts), e.event, e.emotion, e.intensity,
+        e.scenario === 'down' ? 'ослабляющее' : e.scenario === 'up' ? 'усиливающее' : 'смешанное', e.comment || '']);
+    });
+    rows.push([]);
+    rows.push(['ЧЕКАПЫ (методика «Самооценка состояний»)']);
+    rows.push(['Дата', 'Время', 'Физическое 1-10', 'Психо-эмоциональное 1-10', 'Ментальное 1-10', 'Заметка']);
+    state.checkups.forEach(function (c) {
+      rows.push([fmtDateFull(c.ts), fmtTime(c.ts), c.physical, c.emotional, c.mental, c.note || '']);
+    });
+    var csv = '\ufeff' + rows.map(function (r) {
+      return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(';');
+    }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'dnevnik-sostoyaniy.csv';
+    a.click();
+    toast('CSV выгружен');
+  });
+  s.querySelector('#stSeed').addEventListener('click', function () {
+    state.entries = seedEntries(); state.checkups = seedCheckups();
+    persist(); go('settings'); toast('Демо-данные обновлены');
+  });
+  s.querySelector('#stReset').addEventListener('click', function () {
+    localStorage.removeItem(LS_KEY);
+    state = defaultState();
+    document.documentElement.setAttribute('data-theme', 'light');
+    go('onboarding');
+  });
+  return s;
+}
+
+/* =====================================================================
+   СТАРТ
+   ===================================================================== */
+document.documentElement.setAttribute('data-theme', state.user.theme || 'light');
+go(state.onboarded ? 'home' : 'onboarding');
+</script>
+</body>
+</html>
